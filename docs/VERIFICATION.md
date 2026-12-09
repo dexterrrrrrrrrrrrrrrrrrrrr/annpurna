@@ -52,3 +52,18 @@ Live browser test on December 9, 2026:
 - Browser warning/error logs were empty during this flow.
 
 Test image: [Bunch of bananas.JPG](https://commons.wikimedia.org/wiki/File:Bunch_of_bananas.JPG), Pdpics.com (pdpics.com), CC0 1.0 public domain dedication. Downloaded only for inference testing; not bundled as a product image or fixture. The local demo record explicitly says no real food was donated. Images/database/session keys and downloaded model weights are excluded from the source archive and Git.
+
+## NVIDIA API and OpenStreetMap upgrade
+
+December 9, 2026: **61 tests passed in 31.37 seconds** on Python 3.11 using the pinned deployment dependencies. Added tests cover the actual NVIDIA REST image/auth contract, invalid/truncated output rejection, missing-key behavior, consent/provider binding, sanitized HTTP errors, persistent daily quota caps, preservation of old local jobs, authenticated/consented place search, caching/global throttling, disabled/unavailable map services, OSRM-matrix influence on solver feasibility/ETAs, explicit estimated fallback and route ownership. Provider contract tests use mocks and do not measure recognition accuracy.
+
+Live checks used an isolated seeded demo database, Gunicorn 27.0.1 (one worker/four threads), and real external map services:
+
+- Browser donor → Profile → Search places queried `Koramangala Bengaluru` through Nominatim. Five real results returned. Selecting the first filled address and coordinates `12.9357366, 77.624081`; no real user's personal address was submitted.
+- Created a seeded demo allocation/driver assignment through the HTTP API. Optional OSRM road planning returned `road_routed=true`, OR-Tools, two stops, **9.0 km / 19 minutes**, and GeoJSON LineString geometry with no routing warning.
+- Browser admin → Route planner → enable road planning → Plan route → Load OpenStreetMap displayed the same journey, actual OSM raster tiles, green road overlay, start/pickup/dropoff markers and visible attribution. Fixed a global SVG icon style that initially clipped Leaflet's overlay. Final browser error/warning logs were empty.
+- Restarted the production worker and checked that the assigned demo rescue survived in the same persistent SQLite instance.
+- JavaScript syntax and Docker Compose configuration validated. Deployment requirements installed successfully on Python 3.11. Docker Engine was not running on the machine, so the Docker image itself was **not built or executed**; native Gunicorn was exercised instead.
+- No NVIDIA API key was present. The live status response truthfully returned `configured=false`, `ready=false`, `live_verified=false`, named the Nemotron model and displayed setup instructions. **Live NVIDIA photo inference remains unverified until an operator supplies their free developer key.** The prior Ollama image test is separate evidence and does not prove NVIDIA inference.
+
+No paid service, subscription, production host or real food delivery was created. Public map-service quotas/terms and NVIDIA free prototype access do not guarantee unlimited or free future production hosting; see DEPLOYMENT.md and MAPS.md.

@@ -17,7 +17,7 @@ def picture(size=(320,240),color='orange'):
 
 
 def upload(c,t,raw=None,consent='true'):
-    return c.post('/api/photos',data={'photo':(io.BytesIO(raw or picture()),'test.jpg'),'consent':consent},
+    return c.post('/api/photos',data={'photo':(io.BytesIO(raw or picture()),'test.jpg'),'consent':consent,'provider':'ollama'},
                   headers={'X-CSRF-Token':t})
 
 
@@ -29,7 +29,7 @@ def observation():
 
 
 def complete(app,monkeypatch):
-    monkeypatch.setattr('annapurna.vision.infer',lambda image:dict(observations=observation(),
+    monkeypatch.setattr('annapurna.vision.infer',lambda image,**kwargs:dict(observations=observation(),
         model='test-model',provider='test-only',notice='Not a safety test',prompt_version='test',inference_ms=1))
     process_queue(app)
 
@@ -87,7 +87,7 @@ def test_photo_consent_csrf_limits(client):
 
 def test_provider_unavailable_is_failed_not_fake_success(client,app,monkeypatch):
     t=sign_in(client,'donor');pid=upload(client,t).json['id']
-    def unavailable(image): raise URLError('offline')
+    def unavailable(image,**kwargs): raise URLError('offline')
     monkeypatch.setattr('annapurna.vision.infer',unavailable)
     process_queue(app)
     r=client.get('/api/photos/'+pid).json
@@ -127,7 +127,7 @@ def test_queue_survives_worker_restart_and_claims_once(app,client,monkeypatch):
 def test_non_food_photo_never_auto_approves(client,app,monkeypatch):
     t=sign_in(client,'donor');pid=upload(client,t).json['id']
     result=observation();result.update(food_present='no',food_items=[],image_suitability='retake')
-    monkeypatch.setattr('annapurna.vision.infer',lambda image:dict(observations=result))
+    monkeypatch.setattr('annapurna.vision.infer',lambda image,**kwargs:dict(observations=result))
     process_queue(app)
     r=post(client,t,'/foods',{**payload(),'photo_id':pid});assert r.status_code==201
     f=next(f for f in client.get('/api/state').json['foods'] if f['id']==r.json['id'])

@@ -1,0 +1,15 @@
+services:
+  annapurna:
+    build: .
+    ports:
+      - "127.0.0.1:5055:5055"
+    env_file: ${ANNAPURNA_ENV_FILE:-.env}
+    environment:
+      VISION_PROVIDER: nvidia
+      INSTANCE_PATH: /data
+      DATABASE: /data/annapurna.sqlite
+    volumes:
+      - annapurna_data:/data
+    restart: unless-stopped
+volumes:
+  annapurna_data:

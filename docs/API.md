@@ -34,3 +34,7 @@ Allergens: milk, egg, fish, shellfish, nuts, peanuts, wheat, soy, sesame, unknow
 Pickup/deliver: `action`, `inspected: true`, optional `note`. Receive: `action: receive`, `received_meals` from zero to the batch meal count, required findings `note`, and `inspected: true` for positive acceptance. Blocked batches can only receive zero accepted meals. Cancel: `action: cancel`, required issue `note`.
 
 Dates and audit timestamps use UTC. UI display uses the browser's local timezone. Daily analytics currently group by UTC calendar day. Active views poll `/api/state` every 20 seconds, pausing during dialogs, profile/route editing and hidden tabs.
+
+## OpenStreetMap services
+
+`POST /api/maps/search` requires a logged-in role, CSRF, `query` (3–180 characters) and `consent: true`. Returns `places: [{label,lat,lng}]` plus attribution; no autocomplete. `GET /api/routes/<driver_id>?roads=1` opts into OSRM matrix/geometry requests; drivers can request only their own route. Road plans add `road_routed`, `geometry`, `road_warning`, `start` and explicit assumptions to the existing route response. Empty/infeasible routes need not contain geometry. Provider failures use an explicitly labeled estimated route when possible. See MAPS.md for privacy, rate limits and caching.

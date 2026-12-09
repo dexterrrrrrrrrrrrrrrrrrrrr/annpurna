@@ -63,7 +63,8 @@ def db():
 
 
 def create_app(config=None):
-    app = Flask(__name__, instance_relative_config=True)
+    app = Flask(__name__, instance_relative_config=True,
+                instance_path=os.environ.get('INSTANCE_PATH') or None)
     Path(app.instance_path).mkdir(parents=True, exist_ok=True)
     secret_path = Path(app.instance_path) / 'session.key'
     if not secret_path.exists():
@@ -80,12 +81,31 @@ def create_app(config=None):
                       MAX_CONTENT_LENGTH=9*1024*1024,
                       VISION_URL=os.environ.get('VISION_URL','http://127.0.0.1:11434'),
                       VISION_MODEL=os.environ.get('VISION_MODEL','gemma3:4b'),
+                      VISION_PROVIDER=os.environ.get('VISION_PROVIDER','nvidia'),
+                      NVIDIA_API_KEY=os.environ.get('NVIDIA_API_KEY',''),
+                      NVIDIA_MODEL='nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
+                      NVIDIA_FREE_TIER_ONLY=os.environ.get('NVIDIA_FREE_TIER_ONLY')=='1',
+                      CLOUD_VISION_DAILY_LIMIT=min(100,max(0,int(os.environ.get('CLOUD_VISION_DAILY_LIMIT','20')))),
+                      NOMINATIM_URL=os.environ.get('NOMINATIM_URL','https://nominatim.openstreetmap.org'),
+                      OSRM_URL=os.environ.get('OSRM_URL','https://routing.openstreetmap.de/routed-car'),
+                      MAP_USER_AGENT=os.environ.get('MAP_USER_AGENT','ANNAPURNA/1.0 food-rescue MVP'),
                       VISION_TIMEOUT=180, VISION_WORKER=True,
                       TRUSTED_HOSTS=os.environ.get('TRUSTED_HOSTS','localhost,127.0.0.1').split(','))
     if config:
         app.config.update(config)
     with app.app_context():
         db().executescript(SCHEMA)
+        db().execute('BEGIN IMMEDIATE')
+        # Existing photos retain their original local consent and provider after upgrading.
+        photo_columns={row['name'] for row in db().execute('PRAGMA table_info(food_photos)')}
+        for name, declaration in (('provider',"TEXT NOT NULL DEFAULT 'ollama'"),
+                                  ('model',"TEXT NOT NULL DEFAULT 'gemma3:4b'")):
+            if name not in photo_columns:
+                db().execute(f'ALTER TABLE food_photos ADD COLUMN {name} {declaration}')
+        db().execute('''CREATE TABLE IF NOT EXISTS cloud_vision_budget (
+            day TEXT PRIMARY KEY, attempts INTEGER NOT NULL DEFAULT 0)''')
+        db().execute('CREATE TABLE IF NOT EXISTS map_cache (key TEXT PRIMARY KEY, body TEXT NOT NULL, expires REAL NOT NULL)')
+        db().execute('CREATE TABLE IF NOT EXISTS map_throttle (service TEXT PRIMARY KEY, last REAL NOT NULL)')
         db().commit()
 
     @app.teardown_appcontext
@@ -107,8 +127,8 @@ def create_app(config=None):
     def headers(response):
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['X-Frame-Options'] = 'DENY'
-        response.headers['Referrer-Policy'] = 'same-origin'
-        response.headers['Content-Security-Policy'] = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+        response.headers['Content-Security-Policy'] = "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
         if request.path.startswith(('/api/', '/trace/')):
             response.headers['Cache-Control'] = 'no-store'
         return response
@@ -128,6 +148,8 @@ def create_app(config=None):
     app.register_blueprint(bp)
     from .vision import photos, start_worker
     app.register_blueprint(photos)
+    from .maps import maps
+    app.register_blueprint(maps)
     start_worker(app)
     from .seed import seed_command, admin_command
     app.cli.add_command(seed_command)

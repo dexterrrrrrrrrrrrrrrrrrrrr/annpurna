@@ -4,7 +4,7 @@ from annapurna.seed import seed
 
 @pytest.fixture
 def app(tmp_path):
-    app=create_app({'TESTING':True,'DATABASE':str(tmp_path/'test.sqlite'),'SECRET_KEY':'test-only-key','VISION_WORKER':False})
+    app=create_app({'TESTING':True,'DATABASE':str(tmp_path/'test.sqlite'),'SECRET_KEY':'test-only-key','VISION_WORKER':False,'VISION_PROVIDER':'ollama'})
     with app.app_context(): seed()
     return app
 

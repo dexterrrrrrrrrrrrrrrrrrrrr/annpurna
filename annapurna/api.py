@@ -140,7 +140,7 @@ def job(d):
     return {**d, 'deadline':min(screen(d)['deadline'], d['demand_deadline'])}
 
 
-def driver_route(driver, extra=None):
+def driver_route(driver, extra=None, roads=False):
     jobs = rows(delivery_query()+" WHERE d.driver_id=? AND d.status IN ('assigned','picked_up')", (driver['id'],))
     if extra:
         jobs.append(extra)
@@ -149,7 +149,7 @@ def driver_route(driver, extra=None):
     if moving:
         latest = max((j for j in jobs if j.get('location_at')), key=lambda j:j['location_at'])
         vehicle.update(lat=latest['lat'], lng=latest['lng'])
-    return route(vehicle, [job(d) for d in jobs])
+    return route(vehicle, [job(d) for d in jobs], roads=roads)
 
 
 @bp.get('/')
@@ -461,7 +461,7 @@ def get_route(driver_id):
     if g.user['role']=='driver' and driver_id!=g.user['id']: abort(403,'Choose your own vehicle.')
     driver=one("SELECT * FROM users WHERE id=? AND role='driver'",(driver_id,))
     if not driver: abort(404,'Driver not found.')
-    return jsonify(driver_route(driver))
+    return jsonify(driver_route(driver,roads=request.args.get('roads')=='1'))
 
 
 @bp.post('/api/deliveries/<int:delivery_id>/action')

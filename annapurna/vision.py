@@ -1,4 +1,4 @@
-"""Private photo evidence and real, local Ollama multimodal inference.
+"""Private photo evidence with hosted Nemotron or explicit local Ollama inference.
 
 The queue and image bytes survive restarts in SQLite. No synthetic inference fallback.
 """
@@ -9,8 +9,9 @@ import json
 import secrets
 import threading
 import warnings
+import time
 from datetime import timedelta
-from urllib.request import Request, urlopen
+from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
 from urllib.error import URLError, HTTPError
 
 from flask import Blueprint, abort, current_app, g, jsonify, request, Response
@@ -24,6 +25,87 @@ NOTICE = ('Visual observations are model suggestions, not a food safety test. '
           'Photos cannot establish pathogens, temperature history, hidden allergens, '
           'freshness, weight or edible meal quantity. Verify handling and inspect in person.')
 PROMPT_VERSION = 'food-evidence-v1'
+NVIDIA_MODEL = 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning'
+NVIDIA_ENDPOINT = 'https://integrate.api.nvidia.com/v1/chat/completions'
+
+
+class NoCredentialRedirect(HTTPRedirectHandler):
+    def redirect_request(self,req,fp,code,msg,headers,newurl):
+        return None
+
+
+def nvidia_open(req,timeout):
+    # Never forward the API-key header to a redirected destination.
+    return build_opener(NoCredentialRedirect()).open(req,timeout=timeout)
+
+
+class VisionServiceError(Exception):
+    """Safe operational message; never contains provider bodies or credentials."""
+
+
+def selected_service():
+    provider=current_app.config['VISION_PROVIDER']
+    if provider=='nvidia':
+        configured=bool(current_app.config['NVIDIA_API_KEY']) and current_app.config['NVIDIA_FREE_TIER_ONLY']
+        return dict(provider_id='nvidia',provider='NVIDIA Nemotron (cloud)',model=NVIDIA_MODEL,
+            configured=configured,
+            message=('Cloud API configured. Quota is checked when a photo is analyzed.' if configured else
+                     'An administrator must configure a free NVIDIA API key and confirm that free developer API access is enabled.'),
+            disclosure='Your normalized food photo is sent to NVIDIA under its API trial terms and privacy policy. Do not upload people, personal information or private documents.')
+    if provider=='ollama':
+        return dict(provider_id='ollama',provider='Ollama (local)',model=current_app.config['VISION_MODEL'],
+                    configured=True,message='Local inference configured.',
+                    disclosure='Your normalized food photo is analyzed by the server’s configured Ollama service.')
+    return dict(provider_id=provider,provider='Unavailable',model='',configured=False,
+                message='Administrator: choose a supported vision provider.',disclosure='Photo analysis is unavailable.')
+
+
+def nvidia_infer(image,model):
+    if model!=NVIDIA_MODEL:
+        raise VisionServiceError('This cloud model is not on the free-tier allowlist.')
+    if not current_app.config['NVIDIA_API_KEY'] or not current_app.config['NVIDIA_FREE_TIER_ONLY']:
+        raise VisionServiceError('Cloud analysis is not configured for free NVIDIA developer access.')
+    payload=dict(model=model,stream=False,temperature=0.6,max_tokens=8192,reasoning_budget=1024,
+        messages=[{'role':'system','content':SYSTEM+' Return only a JSON object matching this schema: '+json.dumps(SCHEMA)},
+            {'role':'user','content':[
+                {'type':'text','text':'Analyze this food donation photograph. Return JSON only; no markdown.'},
+                {'type':'image_url','image_url':{'url':'data:image/jpeg;base64,'+base64.b64encode(image).decode()}}]}])
+    # Nemotron Omni does not support constrained structured output. Validate independently.
+    req=Request(NVIDIA_ENDPOINT,data=json.dumps(payload).encode(),headers={
+        'Content-Type':'application/json','Accept':'application/json',
+        'Authorization':'Bearer '+current_app.config['NVIDIA_API_KEY']})
+    started=time.monotonic()
+    try:
+        with nvidia_open(req,timeout=current_app.config['VISION_TIMEOUT']) as response:
+            raw=response.read(1024*1024+1)
+            if len(raw)>1024*1024: raise ValueError('Oversized response')
+            result=json.loads(raw)
+    except HTTPError as error:
+        messages={429:'Free API quota reached. Try later; the app will not upgrade or switch to a paid service.',
+                  401:'Cloud API authentication failed. Ask the administrator to check the free-tier key.',
+                  403:'Cloud API access denied. Check free-tier project access and regional availability.',
+                  404:'The configured free-tier model is unavailable. Ask the administrator to review model support.'}
+        raise VisionServiceError(messages.get(error.code,'Cloud vision request failed. Retry later.')) from None
+    choices=result.get('choices',[])
+    if not choices or choices[0].get('finish_reason')!='stop':
+        raise VisionServiceError('The cloud model did not complete analysis. It may have refused or reached its output limit.')
+    text=choices[0].get('message',{}).get('content','')
+    if not isinstance(text,str): raise ValueError('Invalid model content')
+    text=text.strip()
+    if text.startswith('```json') and text.endswith('```'): text=text[7:-3].strip()
+    elif text.startswith('```') and text.endswith('```'): text=text[3:-3].strip()
+    observation=validate_analysis(json.loads(text))
+    return dict(observations=observation,provider='NVIDIA Nemotron (cloud)',model=result.get('model',model),
+                prompt_version=PROMPT_VERSION,notice=NOTICE,inference_ms=round((time.monotonic()-started)*1000))
+
+
+def reserve_cloud_attempt():
+    """Called inside the queue claim transaction; a failed request still consumes budget."""
+    day=stamp()[:10]
+    db().execute('INSERT OR IGNORE INTO cloud_vision_budget(day,attempts) VALUES(?,0)',(day,))
+    c=db().execute('UPDATE cloud_vision_budget SET attempts=attempts+1 WHERE day=? AND attempts<?',
+                   (day,current_app.config['CLOUD_VISION_DAILY_LIMIT']))
+    return c.rowcount==1
 SCHEMA = {
     'type': 'object', 'additionalProperties': False,
     'properties': {
@@ -117,8 +199,11 @@ def validate_analysis(result):
     return result
 
 
-def infer(image):
-    model=current_app.config['VISION_MODEL']
+def infer(image,provider=None,model=None):
+    provider=provider or current_app.config['VISION_PROVIDER']
+    if provider=='nvidia': return nvidia_infer(image,model or NVIDIA_MODEL)
+    if provider!='ollama': raise VisionServiceError('Unsupported vision provider.')
+    model=model or current_app.config['VISION_MODEL']
     result=ollama_json('/api/generate',dict(model=model,system=SYSTEM,
         prompt='Analyze the attached donation photo. Give visual evidence and human review checks.',
         images=[base64.b64encode(image).decode()], format=SCHEMA,stream=False,
@@ -139,15 +224,21 @@ def process_queue(app):
             record=one("SELECT * FROM food_photos WHERE status='pending' ORDER BY created_at LIMIT 1")
             if not record:
                 db().commit(); return
+            if record['provider']=='nvidia' and not reserve_cloud_attempt():
+                db().execute("UPDATE food_photos SET status='failed',error=? WHERE id=?",
+                             ('Application daily cloud limit reached. Try again tomorrow (UTC). No paid fallback is used.',record['id']))
+                db().commit();continue
             db().execute("UPDATE food_photos SET status='running',attempts=attempts+1,started_at=? WHERE id=?",
                          (stamp(),record['id'])); db().commit()
             try:
-                result=infer(record['image'])
+                result=infer(record['image'],provider=record['provider'],model=record['model'])
                 db().execute("UPDATE food_photos SET status='complete',analysis=?,error='',completed_at=? WHERE id=?",
                              (json.dumps(result),stamp(),record['id']))
+            except VisionServiceError as error:
+                db().execute("UPDATE food_photos SET status='failed',error=? WHERE id=?",(str(error),record['id']))
             except (URLError, HTTPError, TimeoutError, OSError):
                 db().execute("UPDATE food_photos SET status='failed',error=? WHERE id=?",
-                    ('Vision service unavailable or timed out. Start Ollama, install the configured vision model, then retry.',record['id']))
+                    ('Vision service unavailable or timed out. Check the configured provider and retry; no paid fallback is used.',record['id']))
             except (ValueError, KeyError, TypeError):
                 db().execute("UPDATE food_photos SET status='failed',error=? WHERE id=?",
                     ('The model returned incomplete or invalid analysis. Retry or submit a clearer photo.',record['id']))
@@ -192,12 +283,16 @@ def photo_summary(p):
                 analysis=json.loads(p['analysis']) if p['analysis'] else None,
                 error=p['error'],attempts=p['attempts'],created_at=p['created_at'],
                 completed_at=p['completed_at'],image_url='/api/photos/'+p['id']+'/image',
-                sha256=p['sha256'])
+                sha256=p['sha256'],provider_id=p['provider'],model=p['model'])
 
 
 @photos.get('/api/vision/status')
 @login_required()
 def status():
+    service=selected_service()
+    if service['provider_id']!='ollama':
+        # Configuration check is intentionally not an inference request or a claim of tested access.
+        return jsonify(**service,ready=service['configured'],notice=NOTICE,live_verified=False)
     ready=False
     try:
         model=ollama_json('/api/show',{'model':current_app.config['VISION_MODEL']})
@@ -205,15 +300,19 @@ def status():
         message='Vision model ready.' if ready else 'Configured model does not advertise vision support.'
     except (OSError, ValueError):
         message='Start Ollama and run: ollama pull '+current_app.config['VISION_MODEL']
-    return jsonify(ready=ready,model=current_app.config['VISION_MODEL'],provider='Ollama (local)',
-                   message=message,notice=NOTICE)
+    service.update(message=message)
+    return jsonify(**service,ready=ready,notice=NOTICE,live_verified=ready)
 
 
 @photos.post('/api/photos')
 @login_required('donor')
 def upload():
     verified()
-    if request.form.get('consent')!='true': abort(400,'Confirm permission to analyze this photo locally.')
+    service=selected_service()
+    if request.form.get('consent')!='true': abort(400,'Confirm permission to send this photo to the selected analysis service.')
+    if request.form.get('provider')!=service['provider_id']:
+        abort(409,'The analysis service changed. Review the current provider and consent again.')
+    if not service['configured']: abort(503,service['message'])
     photo=request.files.get('photo')
     if not photo: abort(400,'Choose a food photo.')
     image,quality=normalize_image(photo.read(8*1024*1024+1))
@@ -224,9 +323,9 @@ def upload():
                (g.user['id'],))['n']
     if count>=30 or active>=2: abort(429,'Photo limit reached. Wait for current analysis or try tomorrow (30 photos/day).')
     photo_id=secrets.token_hex(16)
-    db().execute('''INSERT INTO food_photos(id,owner_id,image,sha256,quality,created_at)
-        VALUES(?,?,?,?,?,?)''',(photo_id,g.user['id'],image,hashlib.sha256(image).hexdigest(),json.dumps(quality),stamp()))
-    audit('photo.uploaded',photo_id,'Local vision analysis requested');db().commit()
+    db().execute('''INSERT INTO food_photos(id,owner_id,image,sha256,quality,created_at,provider,model)
+        VALUES(?,?,?,?,?,?,?,?)''',(photo_id,g.user['id'],image,hashlib.sha256(image).hexdigest(),json.dumps(quality),stamp(),service['provider_id'],service['model']))
+    audit('photo.uploaded',photo_id,service['provider']+' analysis consent recorded');db().commit()
     start_worker(current_app._get_current_object())
     return jsonify(photo_summary(photo_get(photo_id))),202
 

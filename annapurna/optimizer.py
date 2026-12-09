@@ -13,7 +13,7 @@ def travel(a, b):
     return max(1, math.ceil(distance(a, b)*1.3/25*60))
 
 
-def route(driver, jobs, force_fallback=False):
+def route(driver, jobs, force_fallback=False, roads=False):
     at = now()
     nodes = [dict(lat=driver['lat'], lng=driver['lng'], label='Vehicle start', kind='start', load=0, deadline=1440)]
     pairs = []
@@ -43,7 +43,13 @@ def route(driver, jobs, force_fallback=False):
     # A co-located dummy end makes an open route; its incoming cost is zero.
     nodes.append(dict(lat=driver['lat'], lng=driver['lng'], label='End', kind='end', load=0, deadline=1440))
     end = len(nodes)-1
-    matrix = [[0 if j == end or i == j else travel(a,b)+ (0 if i==0 else 5)
+    road=None; road_warning=''
+    if roads:
+        from .maps import road_matrix, MapUnavailable
+        try: road=road_matrix(nodes[:-1])
+        except MapUnavailable as e: road_warning=str(e)
+    matrix = [[0 if i == end or j == end or i == j else
+               (max(1,math.ceil(road['durations'][i][j]/60)) if road else travel(a,b))+(0 if i==0 else 5)
                for j,b in enumerate(nodes)] for i,a in enumerate(nodes)]
     engine = 'greedy fallback'
     order = []
@@ -102,9 +108,17 @@ def route(driver, jobs, force_fallback=False):
     stops = []
     for i in order:
         elapsed += matrix[previous][i]
-        km += distance(nodes[previous], nodes[i])*1.3
+        km += road['distances'][previous][i]/1000 if road else distance(nodes[previous], nodes[i])*1.3
         stops.append({**nodes[i], 'eta_minutes':elapsed})
         previous = i
+    geometry=None
+    if road:
+        from .maps import road_geometry
+        try: geometry=road_geometry([nodes[0]]+[nodes[i] for i in order])
+        except MapUnavailable as e: road_warning=str(e)
     return dict(feasible=True, engine=engine, stops=stops, distance_km=round(km,1),
-                duration_minutes=elapsed, generated_at=at.isoformat(),
-                assumptions='Estimated distances: haversine × 1.3; 25 km/h; 5 min per stop. No live traffic or road navigation. Open route; meals are the vehicle capacity unit.')
+                duration_minutes=elapsed, generated_at=at.isoformat(),start=nodes[0],
+                road_routed=bool(road),geometry=geometry,road_warning=road_warning,
+                assumptions=('OSRM road matrix using OpenStreetMap data; no live traffic. ' if road else
+                'Estimated distances: haversine × 1.3; 25 km/h. Road routing unavailable or not requested. ')+
+                '5 min per stop. Open route; meals are the vehicle capacity unit. Recheck feasibility before departure.')

@@ -1,6 +1,6 @@
 # Architecture
 
-ANNAPURNA is a single deployable Flask application. It serves a responsive HTML/CSS/JavaScript client and a same-origin JSON API, backed by SQLite. The optimizer is an imported Python module, not a network service. QR generation uses a local SVG library. Food photo analysis calls a separately running Ollama local API. Core rescue coordination works without it. No paid external API is required.
+ANNAPURNA is a single deployable Flask application. It serves a responsive HTML/CSS/JavaScript client and a same-origin JSON API, backed by SQLite. The optimizer is an imported Python module, not a network service. QR generation uses a local SVG library. Food photo analysis uses the hosted NVIDIA Nemotron API or an explicitly selected local Ollama API. Core rescue coordination works without it. No paid external API is required.
 
 ```mermaid
 flowchart LR
@@ -11,7 +11,7 @@ flowchart LR
   API --> R[OR-Tools route feasibility]
   API --> Q[QR SVG and public trace pages]
   API --> P[Image validation and persistent photo queue]
-  P --> V[Ollama multimodal inference]
+  P --> V[Hosted Nemotron or explicit local Ollama inference]
   V --> DB
 ```
 
