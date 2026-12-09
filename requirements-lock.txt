@@ -28,3 +28,5 @@ Werkzeug==3.1.9
 zipp==3.23.1
 
 pillow==11.3.0
+
+python-dotenv==1.1.1

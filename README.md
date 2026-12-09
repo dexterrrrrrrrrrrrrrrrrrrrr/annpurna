@@ -11,6 +11,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 python -m flask --app run seed
+cp .env.example .env  # add your free NVIDIA key and confirmation when available
 python run.py
 ```
 
@@ -73,6 +74,8 @@ NGOs/admins can report an issue and cancel an active rescue, releasing the deman
 - Analytics count only accepted meals, including partial receipts. No invented environmental savings, meal estimates from images, or fabricated impact history.
 
 ## Tests
+
+To verify an explicitly seeded running localhost demo across all four roles, run `python scripts/smoke.py --url http://127.0.0.1:5056` (use your actual local port). This creates labeled test records and verifies partial receipt, reservations, analytics, routes and public trace privacy through real HTTP. Photo inference is checked separately and requires provider credentials.
 
 ```sh
 python -m pytest -q

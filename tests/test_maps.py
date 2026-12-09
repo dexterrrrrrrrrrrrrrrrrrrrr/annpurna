@@ -72,3 +72,17 @@ def test_road_failure_returns_explicit_estimate(app,monkeypatch):
 def test_driver_cannot_request_another_vehicle_route(client):
     sign_in(client,'driver')
     assert client.get('/api/routes/999?roads=1').status_code==403
+
+
+@pytest.mark.parametrize('body',[None,[],{'code':'Ok','durations':None},{'code':'Ok','durations':[None,None]}])
+def test_malformed_road_matrix_is_recoverable(app,monkeypatch,body):
+    from annapurna.maps import road_matrix
+    monkeypatch.setattr('annapurna.maps.fetch',lambda *a:body)
+    with app.app_context(),pytest.raises(MapUnavailable):road_matrix([{'lat':12.9,'lng':77.6}]*2)
+
+
+@pytest.mark.parametrize('geometry',[None,{}, {'type':'LineString','coordinates':[[77,12],[999,12]]}, {'type':'LineString','coordinates':[['77',12],[77,12]]}])
+def test_malformed_geometry_is_recoverable(app,monkeypatch,geometry):
+    from annapurna.maps import road_geometry
+    monkeypatch.setattr('annapurna.maps.fetch',lambda *a:{'code':'Ok','routes':[{'geometry':geometry}]})
+    with app.app_context(),pytest.raises(MapUnavailable):road_geometry([{'lat':12.9,'lng':77.6}]*2)

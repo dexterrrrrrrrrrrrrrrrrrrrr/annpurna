@@ -67,3 +67,25 @@ Live checks used an isolated seeded demo database, Gunicorn 27.0.1 (one worker/f
 - No NVIDIA API key was present. The live status response truthfully returned `configured=false`, `ready=false`, `live_verified=false`, named the Nemotron model and displayed setup instructions. **Live NVIDIA photo inference remains unverified until an operator supplies their free developer key.** The prior Ollama image test is separate evidence and does not prove NVIDIA inference.
 
 No paid service, subscription, production host or real food delivery was created. Public map-service quotas/terms and NVIDIA free prototype access do not guarantee unlimited or free future production hosting; see DEPLOYMENT.md and MAPS.md.
+
+
+## Full application verification and fixes
+
+A subsequent check passed **73 tests** in 97.21 seconds on Python 3.11. Added regression coverage verifies literal `.env` parsing with process-environment precedence, expired availability counts without mutating history, malformed OSRM matrix/geometry fallback, NVIDIA pending-request polling without duplicate submission, and rejection of untrusted request IDs. JavaScript syntax, Gunicorn configuration, Compose configuration and `pip check` also passed.
+
+Fixed a short-viewport navigation overflow that made Sign out unreachable; sidebar scrolling and compact-height layout were verified through successful browser sign-out. Photo analysis is disabled when provider configuration is unavailable. The project `.env` now loads automatically for local application startup; it is private, ignored by Git and excluded from the image/archive. Compose no longer overrides the operator's selected provider.
+
+A reproducible `scripts/smoke.py` runs the real HTTP donor → admin review → NGO demand/matching/reservation → driver assignment/location/pickup/delivery → NGO partial receipt flow against an explicitly seeded localhost demo. Both the native Gunicorn server and actual Linux container passed: 20 declared meals, 18 accepted, reservation fully released, analytics increased by 18, five handoff events, SVG QR generated, and anonymous trace excluded address, precise location, private notes and contacts. No real food was handled.
+
+Docker Engine was started for this later check. The image built successfully for Linux arm64, ran as UID/GID 10001, reported healthy and passed the same full HTTP smoke test on localhost port 5057. After container restart its saved rescue and 18 accepted meals remained on the named data volume. Inspection confirmed the API credential is absent from the image configuration. This supersedes the earlier note that the image could not be built while Docker was stopped.
+
+
+## Live NVIDIA verification and macOS crash fix
+
+December 9, 2026: the final suite passed **77 tests in 62.72 seconds**. Regression coverage includes identical repeated JSON acceptance, rejection of conflicting/prose output, and transport construction without native macOS proxy discovery. JavaScript syntax, dependency consistency and Gunicorn configuration passed. The final rebuilt Docker image passed the real four-role HTTP smoke test again using its retained data volume (rescue 2, 18 accepted meals).
+
+The operator supplied a developer API key, stored only in the ignored local `.env`. A real browser upload, consent, queue claim and hosted Nemotron image inference completed in **4,868 ms**. The model reported a bunch of yellow bananas, five visible whole units, darkened tips/brown spots, packaging not visible and specific human inspection checks. These are unverified model observations from one public-domain photograph, not a recognition benchmark, freshness determination or food-safety result. The same model previously repeated an identical JSON object; the parser now tolerates bounded identical repeats but rejects conflicting output.
+
+A macOS crash report identified Objective-C initialization in `_scproxy`/SystemConfiguration after Gunicorn fork. The HTTP opener now reads explicit environment proxy settings without native macOS proxy discovery. A full server restart loaded the fix; the subsequent live image flow completed without a worker crash. No Objective-C safety protections were disabled.
+
+The donor UI displayed the real image, structured observations, model identifier, five-second timing and safety limitations. Saving and reopening “NVIDIA photo verification — demo bananas” preserved the evidence, the user-declared **8 meals / 1.2 kg**, synthetic handling details and **pending human review**. Browser warning/error logs were empty. No actual food was donated or approved. This successful live test supersedes the earlier no-key/unverified NVIDIA note; it does not guarantee future quota or provider availability.

@@ -1,6 +1,7 @@
 """One process owns the durable SQLite queue; threads serve polling during inference."""
-import os
-bind = '0.0.0.0:' + os.environ.get('PORT', '5055')
+from annapurna.configuration import environment
+settings=environment()
+bind = '0.0.0.0:' + settings.get('PORT', '5055')
 workers = 1
 threads = 4
 timeout = 240

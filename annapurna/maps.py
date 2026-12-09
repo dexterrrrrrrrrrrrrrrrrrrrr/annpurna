@@ -4,7 +4,8 @@ import json
 import math
 import time
 from urllib.parse import urlencode, urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import Request
+from .network import urlopen
 from flask import Blueprint, current_app, jsonify, request, abort
 from . import db
 from .api import login_required, data, text
@@ -70,16 +71,29 @@ def road_matrix(nodes):
     if len(nodes)>25: raise MapUnavailable('Road planning supports at most 24 active stops.')
     r=fetch('route','/table/v1/driving/'+coordinates(nodes),{'annotations':'duration,distance'},300)
     n=len(nodes)
-    if r.get('code')!='Ok': raise MapUnavailable('No road route connects these locations.')
+    if not isinstance(r,dict) or r.get('code')!='Ok': raise MapUnavailable('No road route connects these locations.')
     for field in ('durations','distances'):
         m=r.get(field,[])
-        if len(m)!=n or any(len(row)!=n for row in m): raise MapUnavailable('Invalid road matrix.')
-        if any(not isinstance(v,(float,int)) or not math.isfinite(v) or v<0 for row in m for v in row):
+        if not isinstance(m,list) or len(m)!=n or any(not isinstance(row,list) or len(row)!=n for row in m): raise MapUnavailable('Invalid road matrix.')
+        if any(type(v) not in (float,int) or not math.isfinite(v) or v<0 for row in m for v in row):
             raise MapUnavailable('Some stops cannot be reached by road.')
     return r
 
 
 def road_geometry(nodes):
     r=fetch('route','/route/v1/driving/'+coordinates(nodes),{'overview':'full','geometries':'geojson','steps':'false'},300)
-    if r.get('code')!='Ok' or not r.get('routes'): raise MapUnavailable('Road geometry unavailable.')
-    return r['routes'][0]['geometry']
+    if not isinstance(r,dict) or r.get('code')!='Ok' or not isinstance(r.get('routes'),list) or not r['routes']:
+        raise MapUnavailable('Road geometry unavailable.')
+    first=r['routes'][0]
+    geometry=first.get('geometry') if isinstance(first,dict) else None
+    if not isinstance(geometry,dict) or geometry.get('type')!='LineString':
+        raise MapUnavailable('Invalid road geometry.')
+    points=geometry.get('coordinates')
+    if not isinstance(points,list) or not 2<=len(points)<=100000:
+        raise MapUnavailable('Invalid road geometry.')
+    for point in points:
+        if not isinstance(point,list) or len(point)!=2 or any(type(v) not in (float,int) or not math.isfinite(v) for v in point):
+            raise MapUnavailable('Invalid road geometry.')
+        if not -180<=point[0]<=180 or not -90<=point[1]<=90:
+            raise MapUnavailable('Invalid road geometry.')
+    return geometry

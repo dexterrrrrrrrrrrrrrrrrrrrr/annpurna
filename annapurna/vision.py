@@ -9,9 +9,10 @@ import json
 import secrets
 import threading
 import warnings
+from uuid import UUID
 import time
 from datetime import timedelta
-from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
+from urllib.request import Request, HTTPRedirectHandler
 from urllib.error import URLError, HTTPError
 
 from flask import Blueprint, abort, current_app, g, jsonify, request, Response
@@ -19,6 +20,7 @@ from PIL import Image, ImageOps, ImageFilter, ImageStat, UnidentifiedImageError
 from . import db
 from .api import login_required, verified, one, audit, data
 from .safety import stamp, now
+from .network import opener, urlopen
 
 photos = Blueprint('photos', __name__)
 NOTICE = ('Visual observations are model suggestions, not a food safety test. '
@@ -36,7 +38,7 @@ class NoCredentialRedirect(HTTPRedirectHandler):
 
 def nvidia_open(req,timeout):
     # Never forward the API-key header to a redirected destination.
-    return build_opener(NoCredentialRedirect()).open(req,timeout=timeout)
+    return opener(NoCredentialRedirect()).open(req,timeout=timeout)
 
 
 class VisionServiceError(Exception):
@@ -65,27 +67,57 @@ def nvidia_infer(image,model):
         raise VisionServiceError('This cloud model is not on the free-tier allowlist.')
     if not current_app.config['NVIDIA_API_KEY'] or not current_app.config['NVIDIA_FREE_TIER_ONLY']:
         raise VisionServiceError('Cloud analysis is not configured for free NVIDIA developer access.')
-    payload=dict(model=model,stream=False,temperature=0.6,max_tokens=8192,reasoning_budget=1024,
+    payload=dict(model=model,stream=False,temperature=0.2,max_tokens=2048,reasoning_budget=0,
         messages=[{'role':'system','content':SYSTEM+' Return only a JSON object matching this schema: '+json.dumps(SCHEMA)},
             {'role':'user','content':[
                 {'type':'text','text':'Analyze this food donation photograph. Return JSON only; no markdown.'},
                 {'type':'image_url','image_url':{'url':'data:image/jpeg;base64,'+base64.b64encode(image).decode()}}]}])
     # Nemotron Omni does not support constrained structured output. Validate independently.
     req=Request(NVIDIA_ENDPOINT,data=json.dumps(payload).encode(),headers={
-        'Content-Type':'application/json','Accept':'application/json',
+        'Content-Type':'application/json','Accept':'application/json','NVCF-POLL-SECONDS':'15',
         'Authorization':'Bearer '+current_app.config['NVIDIA_API_KEY']})
     started=time.monotonic()
     try:
-        with nvidia_open(req,timeout=current_app.config['VISION_TIMEOUT']) as response:
-            raw=response.read(1024*1024+1)
-            if len(raw)>1024*1024: raise ValueError('Oversized response')
-            result=json.loads(raw)
+        deadline=started+current_app.config['VISION_TIMEOUT']
+        pending_id=None
+        for poll in range(60):
+            remaining=deadline-time.monotonic()
+            if remaining<=0: raise VisionServiceError('Cloud analysis timed out. Retry later.')
+            with nvidia_open(req,timeout=min(45,remaining)) as response:
+                status=getattr(response,'status',200)
+                current_app.logger.info('NVIDIA inference response status=%s poll=%s',status,poll)
+                chunks=[];size=0
+                reader=getattr(response,'read1',response.read)
+                while True:
+                    if time.monotonic()>=deadline: raise VisionServiceError('Cloud analysis timed out. Retry later.')
+                    chunk=reader(min(65536,1024*1024+1-size))
+                    if not chunk:break
+                    chunks.append(chunk);size+=len(chunk)
+                    if size>1024*1024:raise ValueError('Oversized response')
+                    if not hasattr(response,'read1'):break # test/compatible bounded response reader
+                raw=b''.join(chunks)
+                if status!=202:
+                    result=json.loads(raw)
+                    break
+                body=json.loads(raw) if raw.strip() else {}
+                pending_id=getattr(response,'headers',{}).get('NVCF-REQID') or (body.get('requestId') if isinstance(body,dict) else None) or pending_id
+            try: pending_id=str(UUID(pending_id))
+            except (ValueError,TypeError,AttributeError):
+                raise VisionServiceError('NVIDIA returned a pending request without a valid request ID.') from None
+            # Poll the same invocation; never submit another paid/duplicate inference.
+            req=Request('https://integrate.api.nvidia.com/v1/status/'+pending_id,headers={
+                'Accept':'application/json','NVCF-POLL-SECONDS':'15',
+                'Authorization':'Bearer '+current_app.config['NVIDIA_API_KEY']})
+            time.sleep(min(1,max(0,deadline-time.monotonic())))
+        else:
+            raise VisionServiceError('Cloud analysis is still pending. Retry later.')
     except HTTPError as error:
-        messages={429:'Free API quota reached. Try later; the app will not upgrade or switch to a paid service.',
+        messages={402:'Free NVIDIA API credits are unavailable. No paid fallback is used.',429:'Free API quota reached. Try later; the app will not upgrade or switch to a paid service.',
                   401:'Cloud API authentication failed. Ask the administrator to check the free-tier key.',
                   403:'Cloud API access denied. Check free-tier project access and regional availability.',
                   404:'The configured free-tier model is unavailable. Ask the administrator to review model support.'}
         raise VisionServiceError(messages.get(error.code,'Cloud vision request failed. Retry later.')) from None
+    if not isinstance(result,dict): raise ValueError('Invalid model response')
     choices=result.get('choices',[])
     if not choices or choices[0].get('finish_reason')!='stop':
         raise VisionServiceError('The cloud model did not complete analysis. It may have refused or reached its output limit.')
@@ -94,9 +126,28 @@ def nvidia_infer(image,model):
     text=text.strip()
     if text.startswith('```json') and text.endswith('```'): text=text[7:-3].strip()
     elif text.startswith('```') and text.endswith('```'): text=text[3:-3].strip()
-    observation=validate_analysis(json.loads(text))
+    observation=parse_cloud_observation(text)
     return dict(observations=observation,provider='NVIDIA Nemotron (cloud)',model=result.get('model',model),
                 prompt_version=PROMPT_VERSION,notice=NOTICE,inference_ms=round((time.monotonic()-started)*1000))
+
+
+def parse_cloud_observation(text):
+    """Accept only validated JSON, allowing the identical repetition seen live.
+
+    Never extract an arbitrary object from prose or choose between conflicting answers.
+    """
+    decoder=json.JSONDecoder()
+    first,end=decoder.raw_decode(text)
+    observation=validate_analysis(first)
+    remaining=text[end:].strip()
+    repeats=0
+    while remaining:
+        repeated,end=decoder.raw_decode(remaining)
+        if repeated!=observation or repeats>=2:
+            raise ValueError('Conflicting or excessive model output')
+        repeats+=1
+        remaining=remaining[end:].strip()
+    return observation
 
 
 def reserve_cloud_attempt():

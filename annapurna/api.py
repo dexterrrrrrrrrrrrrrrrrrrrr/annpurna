@@ -260,7 +260,7 @@ def state():
     users = [public_user(x) for x in rows('SELECT * FROM users ORDER BY id')] if role=='admin' else []
     log = rows('SELECT a.*, u.name actor FROM audit a JOIN users u ON u.id=a.actor_id ORDER BY a.id DESC LIMIT 100') if role=='admin' else []
     counts = {status:sum(f['status']==status for f in foods) for status in ('pending','available','blocked','received')}
-    analytics = dict(listings=len(foods),available=counts['available'],pending=counts['pending'],
+    analytics = dict(listings=len(foods),available=sum(f['status']=='available' and f['screening']['result']!='blocked' for f in foods),pending=counts['pending'],
                      meals_received=sum(d['received_meals'] or 0 for d in deliveries if d['status']=='received'),
                      active_rescues=sum(d['status'] not in ('received','cancelled') for d in deliveries),
                      status_counts={s:sum(f['status']==s for f in foods) for s in sorted(set(f['status'] for f in foods))},

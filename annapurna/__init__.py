@@ -63,8 +63,10 @@ def db():
 
 
 def create_app(config=None):
+    from .configuration import environment
+    env=environment()
     app = Flask(__name__, instance_relative_config=True,
-                instance_path=os.environ.get('INSTANCE_PATH') or None)
+                instance_path=env.get('INSTANCE_PATH') or None)
     Path(app.instance_path).mkdir(parents=True, exist_ok=True)
     secret_path = Path(app.instance_path) / 'session.key'
     if not secret_path.exists():
@@ -74,23 +76,23 @@ def create_app(config=None):
             secret_path.chmod(0o600)
         except FileExistsError:
             pass
-    app.config.update(SECRET_KEY=os.environ.get('SECRET_KEY') or secret_path.read_text(),
-                      DATABASE=os.environ.get('DATABASE') or str(Path(app.instance_path)/'annapurna.sqlite'),
+    app.config.update(SECRET_KEY=env.get('SECRET_KEY') or secret_path.read_text(),
+                      DATABASE=env.get('DATABASE') or str(Path(app.instance_path)/'annapurna.sqlite'),
                       SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax',
-                      SESSION_COOKIE_SECURE=os.environ.get('COOKIE_SECURE') == '1',
+                      SESSION_COOKIE_SECURE=env.get('COOKIE_SECURE') == '1',
                       MAX_CONTENT_LENGTH=9*1024*1024,
-                      VISION_URL=os.environ.get('VISION_URL','http://127.0.0.1:11434'),
-                      VISION_MODEL=os.environ.get('VISION_MODEL','gemma3:4b'),
-                      VISION_PROVIDER=os.environ.get('VISION_PROVIDER','nvidia'),
-                      NVIDIA_API_KEY=os.environ.get('NVIDIA_API_KEY',''),
+                      VISION_URL=env.get('VISION_URL','http://127.0.0.1:11434'),
+                      VISION_MODEL=env.get('VISION_MODEL','gemma3:4b'),
+                      VISION_PROVIDER=env.get('VISION_PROVIDER','nvidia'),
+                      NVIDIA_API_KEY=env.get('NVIDIA_API_KEY',''),
                       NVIDIA_MODEL='nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
-                      NVIDIA_FREE_TIER_ONLY=os.environ.get('NVIDIA_FREE_TIER_ONLY')=='1',
-                      CLOUD_VISION_DAILY_LIMIT=min(100,max(0,int(os.environ.get('CLOUD_VISION_DAILY_LIMIT','20')))),
-                      NOMINATIM_URL=os.environ.get('NOMINATIM_URL','https://nominatim.openstreetmap.org'),
-                      OSRM_URL=os.environ.get('OSRM_URL','https://routing.openstreetmap.de/routed-car'),
-                      MAP_USER_AGENT=os.environ.get('MAP_USER_AGENT','ANNAPURNA/1.0 food-rescue MVP'),
+                      NVIDIA_FREE_TIER_ONLY=env.get('NVIDIA_FREE_TIER_ONLY')=='1',
+                      CLOUD_VISION_DAILY_LIMIT=min(100,max(0,int(env.get('CLOUD_VISION_DAILY_LIMIT','20')))),
+                      NOMINATIM_URL=env.get('NOMINATIM_URL','https://nominatim.openstreetmap.org'),
+                      OSRM_URL=env.get('OSRM_URL','https://routing.openstreetmap.de/routed-car'),
+                      MAP_USER_AGENT=env.get('MAP_USER_AGENT','ANNAPURNA/1.0 food-rescue MVP'),
                       VISION_TIMEOUT=180, VISION_WORKER=True,
-                      TRUSTED_HOSTS=os.environ.get('TRUSTED_HOSTS','localhost,127.0.0.1').split(','))
+                      TRUSTED_HOSTS=env.get('TRUSTED_HOSTS','localhost,127.0.0.1').split(','))
     if config:
         app.config.update(config)
     with app.app_context():

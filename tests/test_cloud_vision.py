@@ -115,3 +115,39 @@ def test_old_local_photo_is_never_silently_sent_to_cloud(app,client,monkeypatch)
         destinations.append(provider);return {'provider':'test','observations':observation()}
     monkeypatch.setattr('annapurna.vision.infer',inference)
     process_queue(app);assert destinations==['ollama']
+
+
+def test_pending_nvidia_request_is_polled_without_resubmitting(app,monkeypatch):
+    configure(app);calls=[]
+    pending=Reply({});pending.status=202
+    pending.headers={'NVCF-REQID':'12345678-1234-1234-1234-123456789abc'}
+    def send(req,timeout):
+        calls.append((req.get_method(),req.full_url))
+        assert req.get_header('Authorization')=='Bearer test-secret-key'
+        return pending if len(calls)==1 else Reply(reply())
+    monkeypatch.setattr('annapurna.vision.nvidia_open',send)
+    monkeypatch.setattr('annapurna.vision.time.sleep',lambda n:None)
+    with app.app_context(): assert infer(picture())['observations']['food_present']=='yes'
+    assert [m for m,u in calls]==['POST','GET']
+    assert calls[1][1]=='https://integrate.api.nvidia.com/v1/status/12345678-1234-1234-1234-123456789abc'
+
+
+def test_pending_request_cannot_redirect_credentials(app,monkeypatch):
+    configure(app);calls=[]
+    pending=Reply({});pending.status=202;pending.headers={'NVCF-REQID':'https://attacker.example/key'}
+    monkeypatch.setattr('annapurna.vision.nvidia_open',lambda *a,**k:(calls.append(1) or pending))
+    with app.app_context(),pytest.raises(VisionServiceError): infer(picture())
+    assert len(calls)==1
+
+
+@pytest.mark.parametrize('suffix',['identical','conflicting','prose'])
+def test_live_model_repeated_json_is_unambiguous_only(app,monkeypatch,suffix):
+    configure(app)
+    first=observation();second=dict(first,summary='Conflicting answer')
+    content=json.dumps(first)+'\n\n'+(json.dumps(first) if suffix=='identical' else json.dumps(second) if suffix=='conflicting' else 'Extra commentary')
+    result=reply();result['choices'][0]['message']['content']=content
+    monkeypatch.setattr('annapurna.vision.nvidia_open',lambda *a,**k:Reply(result))
+    with app.app_context():
+        if suffix=='identical': assert infer(picture())['observations']==first
+        else:
+            with pytest.raises(ValueError): infer(picture())

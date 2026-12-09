@@ -39,15 +39,15 @@ Use Python 3.11+ for the deployment dependency set:
 python3.11 -m venv .venv
 . .venv/bin/activate
 pip install -r requirements-deploy.txt
-# Export values from .env securely; the Python app does not auto-load .env.
+# The project .env is loaded automatically; process-manager environment values take precedence.
 export VISION_PROVIDER=nvidia
 export NVIDIA_FREE_TIER_ONLY=1
-# Set NVIDIA_API_KEY using your process manager/secret settings.
+# Put NVIDIA_API_KEY in .env or your process manager/secret settings.
 gunicorn -c gunicorn.conf.py run:app
 ```
 
 ## What is verified
 
-The provider adapter is tested for image payload/schema construction, response parsing, refusal/incomplete responses, authentication failures, quota errors, key secrecy, consent/provider binding and a persistent cloud-attempt cap. These are automated contract tests with mocked provider responses. A live hosted inference cannot be claimed until an operator supplies an eligible API key and successfully analyzes a photo. `/api/vision/status` distinguishes configured service from live access verification. Local Ollama live inference was separately verified in the previous implementation.
+The provider adapter is tested for image payload/schema construction, response parsing, refusal/incomplete responses, authentication failures, quota errors, key secrecy, consent/provider binding and a persistent cloud-attempt cap. These are automated contract tests with mocked provider responses. A live hosted Nemotron photo inference was verified with an operator-supplied developer key; see VERIFICATION.md for the observed result and limitations. Each deployment still needs its own eligible key and available quota. `/api/vision/status` distinguishes configured service from live access verification. Local Ollama live inference was separately verified in the previous implementation.
 
-Docker Compose syntax is checked. Consult VERIFICATION.md for the actual production-server smoke test and whether a container build was possible on the development machine.
+Docker Compose syntax, a real non-root image build, the four-role HTTP workflow inside the running container and restart persistence have been checked. Consult VERIFICATION.md for evidence and live-inference details.
