@@ -1,0 +1,120 @@
+"""ANNAPURNA: a software-only food rescue coordinator."""
+import os
+import secrets
+import sqlite3
+from pathlib import Path
+from flask import Flask, g, jsonify, request, session, current_app
+from werkzeug.exceptions import HTTPException
+
+SCHEMA = '''
+CREATE TABLE IF NOT EXISTS users (
+ id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL,
+ password TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('donor','ngo','driver','admin')),
+ verified INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1,
+ address TEXT NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL,
+ capacity INTEGER NOT NULL DEFAULT 100, available INTEGER NOT NULL DEFAULT 1,
+ vehicle TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS foods (
+ id INTEGER PRIMARY KEY, donor_id INTEGER NOT NULL REFERENCES users(id),
+ title TEXT NOT NULL, category TEXT NOT NULL, meals INTEGER NOT NULL CHECK(meals>0),
+ weight REAL NOT NULL, allergens TEXT NOT NULL, prepared_at TEXT NOT NULL,
+ consume_by TEXT NOT NULL, storage TEXT NOT NULL, temperature REAL NOT NULL,
+ ambient_minutes INTEGER NOT NULL, packaged INTEGER NOT NULL, contaminated INTEGER NOT NULL,
+ address TEXT NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL, notes TEXT NOT NULL DEFAULT '',
+ status TEXT NOT NULL DEFAULT 'pending', screening TEXT NOT NULL,
+ review_note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS demands (
+ id INTEGER PRIMARY KEY, ngo_id INTEGER NOT NULL REFERENCES users(id),
+ title TEXT NOT NULL, meals INTEGER NOT NULL CHECK(meals>0), reserved INTEGER NOT NULL DEFAULT 0,
+ fulfilled INTEGER NOT NULL DEFAULT 0, category TEXT NOT NULL, exclude_allergens TEXT NOT NULL,
+ deadline TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL,
+ CHECK(reserved>=0 AND fulfilled>=0 AND reserved+fulfilled<=meals));
+CREATE TABLE IF NOT EXISTS deliveries (
+ id INTEGER PRIMARY KEY, food_id INTEGER UNIQUE NOT NULL REFERENCES foods(id),
+ demand_id INTEGER NOT NULL REFERENCES demands(id), driver_id INTEGER REFERENCES users(id),
+ status TEXT NOT NULL DEFAULT 'allocated', token TEXT UNIQUE NOT NULL,
+ received_meals INTEGER, note TEXT NOT NULL DEFAULT '', lat REAL, lng REAL,
+ location_at TEXT, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS events (
+ id INTEGER PRIMARY KEY, delivery_id INTEGER NOT NULL REFERENCES deliveries(id),
+ actor_id INTEGER NOT NULL REFERENCES users(id), action TEXT NOT NULL, detail TEXT NOT NULL,
+ created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS audit (
+ id INTEGER PRIMARY KEY, actor_id INTEGER NOT NULL REFERENCES users(id),
+ action TEXT NOT NULL, entity TEXT NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS food_status ON foods(status);
+CREATE INDEX IF NOT EXISTS event_delivery ON events(delivery_id);
+'''
+
+
+def db():
+    if 'db' not in g:
+        g.db = sqlite3.connect(current_app.config['DATABASE'], timeout=15)
+        g.db.row_factory = sqlite3.Row
+        g.db.execute('PRAGMA foreign_keys=ON')
+    return g.db
+
+
+def create_app(config=None):
+    app = Flask(__name__, instance_relative_config=True)
+    Path(app.instance_path).mkdir(parents=True, exist_ok=True)
+    secret_path = Path(app.instance_path) / 'session.key'
+    if not secret_path.exists():
+        try:
+            with secret_path.open('x') as f:
+                f.write(secrets.token_hex(32))
+            secret_path.chmod(0o600)
+        except FileExistsError:
+            pass
+    app.config.update(SECRET_KEY=os.environ.get('SECRET_KEY') or secret_path.read_text(),
+                      DATABASE=os.environ.get('DATABASE') or str(Path(app.instance_path)/'annapurna.sqlite'),
+                      SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax',
+                      SESSION_COOKIE_SECURE=os.environ.get('COOKIE_SECURE') == '1',
+                      MAX_CONTENT_LENGTH=64*1024,
+                      TRUSTED_HOSTS=os.environ.get('TRUSTED_HOSTS','localhost,127.0.0.1').split(','))
+    if config:
+        app.config.update(config)
+    with app.app_context():
+        db().executescript(SCHEMA)
+        db().commit()
+
+    @app.teardown_appcontext
+    def close(_error):
+        conn = g.pop('db', None)
+        if conn:
+            conn.close()
+
+    @app.before_request
+    def protect():
+        if request.path.startswith('/api/') and request.method not in ('GET','HEAD','OPTIONS'):
+            token = request.headers.get('X-CSRF-Token', '')
+            if not token or not secrets.compare_digest(token, session.get('csrf', '')):
+                return jsonify(error='Refresh the page before trying again.'), 403
+
+    @app.after_request
+    def headers(response):
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        response.headers['X-Frame-Options'] = 'DENY'
+        response.headers['Referrer-Policy'] = 'same-origin'
+        response.headers['Content-Security-Policy'] = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        if request.path.startswith(('/api/', '/trace/')):
+            response.headers['Cache-Control'] = 'no-store'
+        return response
+
+    @app.errorhandler(HTTPException)
+    def http_error(error):
+        if request.path.startswith('/api/'):
+            return jsonify(error=error.description), error.code
+        return error
+
+    @app.errorhandler(sqlite3.IntegrityError)
+    def integrity_error(_error):
+        db().rollback()
+        return jsonify(error='This record conflicts with an existing reservation. Refresh and try again.'), 409
+
+    from .api import bp
+    app.register_blueprint(bp)
+    from .seed import seed_command, admin_command
+    app.cli.add_command(seed_command)
+    app.cli.add_command(admin_command)
+    return app
