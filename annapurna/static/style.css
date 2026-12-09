@@ -11,3 +11,8 @@ th,td small,.stat>small,.hint,.badge,.section-heading p,.care-step p,.soft-notic
 .stat>div,.notice,.page-heading p,.rescue-detail-heading p,.match p,.need-card>p,.route-controls p,.profile-panel>p{font-size:.875rem}
 .stat>small{line-height:1.6;display:block}.care-step p{line-height:1.7}.badge{padding:6px 9px}.form-grid{gap:20px}.auth-form form>label{margin:22px 0}
 @media(max-width:760px){.board-tools{padding:17px}.table-button{padding:9px 11px}.tabs button{font-size:.875rem}.detail-grid{font-size:.875rem}.form-footer{flex-wrap:wrap}.match .button{white-space:normal}.rescue-row{gap:14px}.auth-form{padding-inline:24px}}
+/* Let scrollable tables shrink inside grid panels on narrow screens. */
+.main,.panel,.stat,.page-heading>div{min-width:0}
+@media(max-width:1250px){.overview-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:950px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+html,body{overflow-x:clip}
