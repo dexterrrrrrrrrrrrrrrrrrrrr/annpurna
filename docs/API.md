@@ -1,6 +1,6 @@
 # API
 
-All endpoints except session, login, register, health and possession-based HTML trace pages require a logged-in session. All mutations, including login/register/logout, require `X-CSRF-Token` from `GET /api/session`. Authentication rotates the token; use the replacement returned by the response. Bodies are JSON. Errors return `{ "error": "message" }` with an appropriate HTTP status. IDs and quantities are validated on the server.
+All endpoints except session, login, register, health and possession-based HTML trace pages require a logged-in session. All mutations, including login/register/logout, require `X-CSRF-Token` from `GET /api/session`. Authentication rotates the token; use the replacement returned by the response. Bodies are JSON except multipart photo uploads. Errors return `{ "error": "message" }` with an appropriate HTTP status. IDs and quantities are validated on the server. See [photo/vision API](VISION.md) for upload, polling, image access and retry endpoints. Food creation optionally accepts a completed `photo_id`; photo-backed approvals require `photo_reviewed: true`.
 
 | Method and path | Access | Behavior |
 | --- | --- | --- |

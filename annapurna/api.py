@@ -247,6 +247,9 @@ def state():
     foods = rows(food_query()+condition+' ORDER BY f.id DESC',args)
     for f in foods:
         f['screening'] = screen(f)
+        from .vision import photo_summary
+        photo=one('SELECT * FROM food_photos WHERE food_id=?',(f['id'],))
+        f['photo']=photo_summary(photo) if photo else None
     deliveries = rows(delivery_query()+' ORDER BY d.id DESC')
     deliveries = [d for d in deliveries if role=='admin' or u['id'] in (d['donor_id'],d['ngo_id'],d['driver_id'])]
     for d in deliveries:
@@ -290,12 +293,23 @@ def validate_food(d):
 @login_required('donor')
 def create_food():
     verified()
-    f = validate_food(data())
+    declaration=data()
+    f = validate_food(declaration)
     result = screen(f)
+    db().execute('BEGIN IMMEDIATE')
+    photo_id=declaration.get('photo_id')
+    if photo_id:
+        if not isinstance(photo_id,str): abort(400,'Invalid photo identifier.')
+        photo=one('SELECT * FROM food_photos WHERE id=? AND owner_id=?',(photo_id,g.user['id']))
+        if not photo: abort(403,'Use a photo uploaded by your account.')
+        if photo['food_id'] or photo['status']!='complete':
+            abort(409,'Wait for completed analysis and use a photo not already attached to a batch.')
     f.update(donor_id=g.user['id'], screening=json.dumps(result),
              status='blocked' if result['result']=='blocked' else 'pending',created_at=stamp())
     cols=','.join(f)
     cursor=db().execute(f'INSERT INTO foods({cols}) VALUES({",".join("?" for _ in f)})',tuple(f.values()))
+    if photo_id:
+        db().execute('UPDATE food_photos SET food_id=? WHERE id=?',(cursor.lastrowid,photo_id))
     audit('food.submitted',cursor.lastrowid,result['result'])
     db().commit()
     return jsonify(id=cursor.lastrowid,screening=result),201
@@ -314,6 +328,11 @@ def review_food(food_id):
     if action=='approve':
         if result['result']=='blocked': abort(409,'Screening currently blocks this listing: '+' '.join(result['reasons']))
         if not boolean(d,'inspected'): abort(400,'Confirm that a human inspection has been completed.')
+        photo=one('SELECT id FROM food_photos WHERE food_id=?',(food_id,))
+        if photo and d.get('photo_reviewed') is not True:
+            abort(400,'Review the photograph and AI observations, and acknowledge any discrepancies or concerns.')
+        if photo:
+            audit('photo.reviewed',photo['id'],'Photo and model observations acknowledged during batch inspection.')
     note=text(d,'note',500)
     db().execute('UPDATE foods SET status=?,review_note=? WHERE id=?',('available' if action=='approve' else 'rejected',note,food_id))
     audit('food.'+action,food_id,note)

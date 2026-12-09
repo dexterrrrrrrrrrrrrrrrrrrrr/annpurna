@@ -1,6 +1,6 @@
 # Architecture
 
-ANNAPURNA is a single deployable Flask application. It serves a responsive HTML/CSS/JavaScript client and a same-origin JSON API, backed by SQLite. The optimizer is an imported Python module, not a network service. QR generation uses a local SVG library. No external API calls are needed at runtime.
+ANNAPURNA is a single deployable Flask application. It serves a responsive HTML/CSS/JavaScript client and a same-origin JSON API, backed by SQLite. The optimizer is an imported Python module, not a network service. QR generation uses a local SVG library. Food photo analysis calls a separately running Ollama local API. Core rescue coordination works without it. No paid external API is required.
 
 ```mermaid
 flowchart LR
@@ -10,6 +10,9 @@ flowchart LR
   API --> M[Eligibility filters and match ranking]
   API --> R[OR-Tools route feasibility]
   API --> Q[QR SVG and public trace pages]
+  API --> P[Image validation and persistent photo queue]
+  P --> V[Ollama multimodal inference]
+  V --> DB
 ```
 
 ## Domain and lifecycle
@@ -61,3 +64,7 @@ The solver uses a one-second guided local search. A zero-cost dummy end models a
 Signed HttpOnly/SameSite sessions, CSRF on all mutations, no cross-origin API access, strict role/record checks, server validation, CSP, host allowlist, escaped user content, and no external scripts/assets. Non-admin workspaces receive only their allowed food and delivery records. Admin account lists exclude password hashes. Locations are visible only to rescue participants and the admin. Public trace URLs use 192-bit random tokens and omit precise positions, contact details, actor names and private notes. Anyone possessing a token can read its limited record; link rotation/revocation is not implemented.
 
 SQLite plus the Flask development server suits a small local demonstration. Public operation requires HTTPS/production serving, durable backups, a central rate limiter, access/recovery procedures, retention controls, operational food policies and further security review. Local signing keys and runtime records must never be committed. Demo authentication credentials are documented and must not be seeded into a public production instance.
+
+## Photo evidence and vision
+
+`food_photos` stores normalized private image bytes, ownership, an optional unique batch attachment, image hash, quality metrics, queue state and structured model results. Photo-backed approvals require separate acknowledgement of the image/model findings as well as physical inspection. See [VISION.md](VISION.md) for the inference contract, security boundaries, worker recovery and evaluation limits.

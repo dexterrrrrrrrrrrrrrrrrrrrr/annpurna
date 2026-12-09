@@ -1,6 +1,6 @@
 # ANNAPURNA
 
-A working, software-only food rescue and redistribution MVP for **dexterrrrrrrrrrrrrrrrrrrrr**. Donors, NGOs, drivers and administrators coordinate surplus food with transparent screening, matching, capacity-aware routes and accountable delivery handoffs. No IoT, external AI keys, paid maps or hardware.
+A working, software-only food rescue and redistribution MVP for **dexterrrrrrrrrrrrrrrrrrrrr**. Donors, NGOs, drivers and administrators coordinate surplus food with transparent screening, matching, capacity-aware routes and accountable delivery handoffs. Real local vision inference through Ollama, with no API key or per-request API fee. No IoT, paid maps or hardware.
 
 ## Run locally
 
@@ -35,9 +35,27 @@ python -m flask --app run create-admin
 
 This prompts for an email, name and hidden password. Then register donors, NGOs and drivers through the UI. Set organization locations and capacity in Profile; verify NGOs and drivers in People.
 
+## Enable real food photo analysis (free local API)
+
+Install [Ollama](https://ollama.com/), start its local service, then download the vision model:
+
+```sh
+ollama pull gemma3:4b
+# If Ollama is not already running as an app/service:
+ollama serve
+```
+
+The model download is about 3.3 GB. The Flask server calls `http://127.0.0.1:11434` using Ollama's actual multimodal inference API. No API key or paid subscription is used; inference consumes your server's RAM/CPU/GPU and electricity. Text-only models cannot analyze images. On another server install Ollama there too, or configure a trusted private `VISION_URL`. Do not expose the unauthenticated Ollama service publicly. `VISION_MODEL` defaults to `gemma3:4b`.
+
+In **Donor → Share surplus**, choose a photograph of the actual batch, confirm permission and click **Analyze photo**. Fill in measured quantities/handling while it runs. Results persist in SQLite and include recognizable food, distinct visible units (not meals), evidence, packaging observations, concerns and a human reviewer checklist. Image brightness/detail checks run on decoded pixels before model inference. Submit after analysis completes; the photo and result become immutable evidence on that batch. Admins must view and acknowledge it as well as inspect the food before approving. NGO/driver participants can view the same evidence, but public QR pages do not reveal photographs.
+
+Photos cannot establish pathogens, allergens, time/temperature history, freshness or kilograms. Quantity remains donor-measured. The model is a general vision model, not a validated food inspection model. It can misidentify food or miss visible problems. Human review remains mandatory. No provider connection, invalid output or timeout produces a fake result: the UI shows a failed state with a bounded retry option.
+
+See [photo analysis details](docs/VISION.md) for the API, queue, privacy, evaluation and operating limits.
+
 ## Try a complete rescue
 
-1. **Donor:** Share surplus. Enter meals, weight, preparation/consumption times, declared storage temperature, total ambient exposure, allergens, packaging and pickup coordinates. Preview screening, then submit. Blocked declarations are recorded but cannot enter matching.
+1. **Donor:** Share surplus. Upload/analyze a batch photo if available, then enter meals, weight, preparation/consumption times, declared storage temperature, total ambient exposure, allergens, packaging and pickup coordinates. Preview screening, then submit. Blocked declarations are recorded but cannot enter matching.
 2. **Admin:** Open a pending batch. Record a human inspection with findings; approve or reject. Approval never overrides a blocked current screening result.
 3. **NGO:** Post a community need: meal count, accepted category, excluded allergens and receiving deadline. Set the organization's concurrent receiving capacity and address in Profile.
 4. **NGO or admin:** Open an available batch, choose Find matching needs and reserve a compatible whole batch. Matching explains distance, demand fit and past fulfillment. Reservation is atomic and prevents duplicate claims.
@@ -53,7 +71,7 @@ NGOs/admins can report an issue and cancel an active rescue, releasing the deman
 - Four role-specific workspaces with login/registration, verification, profile management and ownership checks.
 - Food listings, declared allergens and actual quantities; NGO demands with reservations and fulfillment accounting. Whole-batch matching avoids ambiguous split ownership in this MVP.
 - SAFPRO-style rule screening, with reasons and current remaining window. **This application cannot certify safety, detect pathogens, or infer handling history from a photo.** Inputs are self-reported. Human inspection is mandatory before approval, pickup and positive receipt. The demonstration policy is not a validated shelf-life model or jurisdiction-specific operating procedure.
-- Explainable matching filters verified organizations by capacity, demand, category, allergen conflicts and estimated travel feasibility. It ranks distance, meal fit and prior fulfillment. No trained ML model or opaque “AI safety score.”
+- Explainable matching filters verified organizations by capacity, demand, category, allergen conflicts and estimated travel feasibility. It ranks distance, meal fit and prior fulfillment. The matching rank is deterministic; vision observations are kept separate from dietary declarations and safety screening.
 - **OR-Tools** single-vehicle pickup/delivery optimization across all assigned jobs. Includes pickup precedence, onboard meal capacity and delivery time windows. Vehicle assignment is selected by an admin and feasibility-checked; this is not global multi-vehicle fleet optimization. If OR-Tools cannot be imported, an explicitly labeled greedy fallback still enforces those constraints, but can miss feasible routes.
 - Distance estimates use haversine × 1.3, 25 km/h and five minutes per stop. No live traffic, road geometry, map navigation, routing API, ongoing GPS service, or optimality guarantee within the one-second solver limit. The schematic intentionally does not present straight lines as roads.
 - Delivery state and location update through the server. Workspaces poll every 20 seconds while visible and idle. Location requires voluntary sharing and is accessible to rescue participants. No background sensor collection.
@@ -80,7 +98,7 @@ Tests use isolated temporary SQLite databases. Coverage includes full role hando
 | `HOST` | `127.0.0.1` | Development-server bind interface. |
 | `PORT` | `5055` | Development-server port. |
 
-The development server is for local use. Hosting requires a production WSGI server, HTTPS, backups of SQLite and the signing key, an appropriate reverse-proxy rate limit, logging/retention policy, and a reviewed food handling procedure. The app has signed HttpOnly/SameSite cookies, CSRF protection, PBKDF2 hashes, input checks, CSP and role/record authorization. The session-based retry limiter is only a demo measure and can be bypassed by clearing cookies; apply a central IP/account limiter before public exposure. No password recovery, email delivery, photo uploads, migrations or production hosting are configured in this MVP.
+The development server is for local use. Hosting requires a production WSGI server, HTTPS, backups of SQLite and the signing key, an appropriate reverse-proxy rate limit, logging/retention policy, and a reviewed food handling procedure. The app has signed HttpOnly/SameSite cookies, CSRF protection, PBKDF2 hashes, input checks, CSP and role/record authorization. The session-based retry limiter is only a demo measure and can be bypassed by clearing cookies; apply a central IP/account limiter before public exposure. Photo uploads and local vision analysis are implemented. Password recovery, email delivery, a general schema migration framework and production hosting are not configured in this MVP. New photo tables are added idempotently when the application starts.
 
 ## Reference and provenance
 

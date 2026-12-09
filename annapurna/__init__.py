@@ -44,6 +44,13 @@ CREATE TABLE IF NOT EXISTS audit (
  action TEXT NOT NULL, entity TEXT NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS food_status ON foods(status);
 CREATE INDEX IF NOT EXISTS event_delivery ON events(delivery_id);
+CREATE TABLE IF NOT EXISTS food_photos (
+ id TEXT PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES users(id),
+ food_id INTEGER UNIQUE REFERENCES foods(id), image BLOB NOT NULL,
+ sha256 TEXT NOT NULL, quality TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
+ analysis TEXT, error TEXT NOT NULL DEFAULT '', attempts INTEGER NOT NULL DEFAULT 0,
+ started_at TEXT, completed_at TEXT, created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS photo_queue ON food_photos(status,created_at);
 '''
 
 
@@ -70,7 +77,10 @@ def create_app(config=None):
                       DATABASE=os.environ.get('DATABASE') or str(Path(app.instance_path)/'annapurna.sqlite'),
                       SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax',
                       SESSION_COOKIE_SECURE=os.environ.get('COOKIE_SECURE') == '1',
-                      MAX_CONTENT_LENGTH=64*1024,
+                      MAX_CONTENT_LENGTH=9*1024*1024,
+                      VISION_URL=os.environ.get('VISION_URL','http://127.0.0.1:11434'),
+                      VISION_MODEL=os.environ.get('VISION_MODEL','gemma3:4b'),
+                      VISION_TIMEOUT=180, VISION_WORKER=True,
                       TRUSTED_HOSTS=os.environ.get('TRUSTED_HOSTS','localhost,127.0.0.1').split(','))
     if config:
         app.config.update(config)
@@ -86,6 +96,8 @@ def create_app(config=None):
 
     @app.before_request
     def protect():
+        if request.path.startswith('/api/') and request.is_json and (request.content_length or 0)>64*1024:
+            return jsonify(error='JSON request is too large.'),413
         if request.path.startswith('/api/') and request.method not in ('GET','HEAD','OPTIONS'):
             token = request.headers.get('X-CSRF-Token', '')
             if not token or not secrets.compare_digest(token, session.get('csrf', '')):
@@ -114,6 +126,9 @@ def create_app(config=None):
 
     from .api import bp
     app.register_blueprint(bp)
+    from .vision import photos, start_worker
+    app.register_blueprint(photos)
+    start_worker(app)
     from .seed import seed_command, admin_command
     app.cli.add_command(seed_command)
     app.cli.add_command(admin_command)
