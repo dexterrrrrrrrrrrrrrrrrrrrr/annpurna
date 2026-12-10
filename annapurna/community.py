@@ -90,7 +90,7 @@ def nearby_places(center,radius):
     parsed=urlsplit(base)
     if not base or parsed.scheme not in ('https','http') or not parsed.netloc or parsed.query or parsed.fragment:
         raise MapUnavailable('Nearby map discovery is disabled or misconfigured. The member directory and events still work.')
-    # Round coordinates before sending and keying the cache; no browser/GPS access.
+    # Round the explicitly selected search center before sending and keying the cache.
     lat,lng=round(center['lat'],3),round(center['lng'],3)
     key=f'nearby-v2:{base}:{lat}:{lng}:{radius}'
     at=time.time();cached=one('SELECT body FROM map_cache WHERE key=? AND expires>?',(key,at))

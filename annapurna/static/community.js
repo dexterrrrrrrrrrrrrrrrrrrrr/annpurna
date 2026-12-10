@@ -1,10 +1,10 @@
 'use strict';
-let communityData=null, discovery=null, nearbyKind='all';
-let nearbyArea=null;
+let communityData=null, discovery=null, nearbyKind='restaurant';
+let nearbyArea=null, nearbyLocationRequest=0;
 async function loadCommunity(){communityData=await api('/community');if(view==='Nearby network')render();}
 function nearbyPage(){
  const a=nearbyArea||{lat:user.lat,lng:user.lng,radius_km:3};
- return `<section class="network-hero"><div class="eyebrow">A STRONGER LOCAL CIRCLE</div><h2>Find the people who can make a meal matter.</h2><p>Discover kitchens, shelters and food banks. Build partnerships with members, and coordinate upcoming food collection events.</p><div class="detail-actions"><button class="button primary" data-action="community-profile">${icon('users')}Manage directory listing</button>${['donor','ngo','admin'].includes(user.role)?'<button class="button secondary" data-action="community-event">Post a food event</button>':''}</div></section><section class="panel"><h2>Explore around a public landmark</h2><p>Start with your profile coordinates or choose a public meeting point. Distance is straight-line, not a driving route.</p><form id="nearby-form">${locationSearch()}<input type="hidden" name="address"><div class="form-grid">${field('Search latitude','lat','number',a.lat,'step="any" min="-90" max="90"')}${field('Search longitude','lng','number',a.lng,'step="any" min="-180" max="180"')}${select('Within','radius_km',[['1','1 km'],['3','3 km'],['5','5 km'],['10','10 km']],String(a.radius_km))}</div><label class="checkline"><input name="discovery_consent" type="checkbox" required>I agree to send these rounded search coordinates to the configured OpenStreetMap Overpass provider.</label><button class="button primary" type="submit">${icon('search')}Find nearby places</button><button type="button" class="button secondary" data-action="community-local">Show members & events here</button><p class="hint">No location permission is requested. Map places load only when you search; members and events use our database.</p></form><div id="discovery-error" role="alert"></div></section><div id="community-results">${communityResults()}</div>`;
+ return `<section class="network-hero"><div class="eyebrow">A STRONGER LOCAL CIRCLE</div><h2>Find the people who can make a meal matter.</h2><p>Discover kitchens, shelters and food banks. Build partnerships with members, and coordinate upcoming food collection events.</p><div class="detail-actions"><button class="button primary" data-action="community-profile">${icon('users')}Manage directory listing</button>${['donor','ngo','admin'].includes(user.role)?'<button class="button secondary" data-action="community-event">Post a food event</button>':''}</div></section><section class="panel"><h2>Find restaurants near you</h2><p>Use your current location, search for a town or landmark, or enter coordinates. Choose a radius to see the closest mapped restaurants, cafés and community places.</p><form id="nearby-form"><button type="button" class="button primary" data-action="community-locate">Use my current location</button><p id="nearby-location-status" role="status" aria-live="polite">${esc(a.label||'Starting from your profile location. Choose another area below.')}</p>${locationSearch("Search for a town, area or public landmark", "e.g. Hunsmarli, Karnataka") }<input type="hidden" name="address"><div class="form-grid">${field('Search latitude','lat','number',a.lat,'step="any" min="-90" max="90"')}${field('Search longitude','lng','number',a.lng,'step="any" min="-180" max="180"')}${select('Within','radius_km',[['1','1 km'],['3','3 km'],['5','5 km'],['10','10 km']],String(a.radius_km))}</div><label class="checkline"><input name="discovery_consent" type="checkbox" required>I agree to send these rounded search coordinates to the configured OpenStreetMap Overpass provider.</label><button class="button primary" type="submit">${icon('search')}Find nearby places</button><button type="button" class="button secondary" data-action="community-local">Show members & events here</button><p class="hint">Location permission is requested only when you click “Use my current location”. Your search location is kept for this session; it does not change your profile. Rounded coordinates are sent to the places provider only after you confirm and search. Distances are straight-line, not road distances.</p></form><div id="discovery-error" role="alert"></div></section><div id="community-results">${communityResults()}</div>`;
 }
 function communityResults(){
  if(!communityData)return empty('Loading your community…','');
@@ -20,7 +20,7 @@ function placeCard(p){return `<article class="network-card"><span class="eyebrow
 async function submitCommunity(f,d){
  if(f.id==='nearby-form'){
   discovery=null;
-  nearbyArea={lat:d.lat,lng:d.lng,radius_km:Number(d.radius_km)};
+  nearbyArea={lat:d.lat,lng:d.lng,radius_km:Number(d.radius_km),label:f.elements.address.value||'Selected search location'};
   try{discovery=await api('/community/discover',{...nearbyArea,consent:f.elements.discovery_consent.checked});await loadCommunity();}
   catch(e){$('#community-results').innerHTML=communityResults();$('#discovery-error').textContent=e.message;$('#discovery-error').className='form-error';throw e;}
  }else if(f.id==='directory-form'){
@@ -34,6 +34,7 @@ async function submitCommunity(f,d){
 async function communityAction(b){
  const id=Number(b.dataset.id);
  switch(b.dataset.action){
+ case 'community-locate':await locateNearby(b.closest('form'));break;
  case 'community-filter':nearbyKind=b.dataset.kind;$('#community-results').innerHTML=communityResults();break;
  case 'community-local':{const f=$('#nearby-form');if(!f.elements.lat.checkValidity()||!f.elements.lng.checkValidity())throw Error('Enter valid coordinates.');nearbyArea={lat:Number(f.elements.lat.value),lng:Number(f.elements.lng.value),radius_km:Number(f.elements.radius_km.value)};discovery=null;await loadCommunity();break;}
  case 'community-map':showOsmMap('nearby-map',(discovery?.places||[]).filter(p=>nearbyKind==='all'||p.kind===nearbyKind).map(p=>({...p,label:p.name})));break;
@@ -45,3 +46,45 @@ async function communityAction(b){
  case 'community-event':{const localDate=ms=>{const d=new Date(ms);return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};modal('Post a food collection event',`<form id="event-form"><p>For a real upcoming surplus collection or community food event. Posting does not create available food, approve safety or reserve transport.</p>${field('Event title','title','text','','maxlength="120"')}<label>Collection details<textarea name="description" maxlength="1000" required></textarea></label><div class="form-grid">${field('Starts at (local time)','starts_at','datetime-local',localDate(Date.now()+3600000))}${field('Ends at (local time)','ends_at','datetime-local',localDate(Date.now()+7200000))}${field('Expected meals (estimate)','expected_meals','number',50,'min="1" max="100000"')}${field('Public event landmark','address','text','')}${field('Event latitude','lat','number',user.lat,'step="any" min="-90" max="90"')}${field('Event longitude','lng','number',user.lng,'step="any" min="-180" max="180"')}</div><label class="checkline"><input name="event_consent" type="checkbox" required>I have permission to publish this event and public landmark to signed-in members.</label>${submit('Post event')}</form>`);break;}
  }
 }
+
+function clearNearbyResults(){
+ discovery=null;
+ const box=$('#community-results');if(box)box.innerHTML=communityResults();
+ const error=$('#discovery-error');if(error){error.textContent='';error.className='';}
+}
+function setNearbyLocation(f,lat,lng,label){
+ if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)throw Error('The location service returned invalid coordinates. Search for your area instead.');
+ nearbyLocationRequest++;
+ f.elements.lat.value=lat.toFixed(5);f.elements.lng.value=lng.toFixed(5);f.elements.address.value=label;
+ nearbyArea={lat:Number(f.elements.lat.value),lng:Number(f.elements.lng.value),radius_km:Number(f.elements.radius_km.value),label};
+ const status=f.querySelector('#nearby-location-status');if(status)status.textContent=label+' Choose a radius, confirm map search permission and click Find nearby places.';
+ clearNearbyResults();
+}
+async function locateNearby(f){
+ const status=f.querySelector('#nearby-location-status'),request=++nearbyLocationRequest;
+ let watchdog;
+ if(!window.isSecureContext)throw Error('Current location needs HTTPS or localhost. Search for your town or enter coordinates instead.');
+ if(!navigator.geolocation)throw Error('This browser does not support location. Search for your town or enter coordinates instead.');
+ status.textContent='Finding your current location… Your browser may ask for permission.';
+ try{
+  const p=await new Promise((resolve,reject)=>{
+   watchdog=setTimeout(()=>reject({code:3}),20000);
+   navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
+  });
+  if(!f.isConnected||request!==nearbyLocationRequest)return;
+  const accuracy=Number.isFinite(p.coords.accuracy)?Math.ceil(p.coords.accuracy):null;
+  setNearbyLocation(f,p.coords.latitude,p.coords.longitude,'Current location'+(accuracy!==null?' · reported accuracy ±'+accuracy+' m':'')+(accuracy>1000?' · approximate; search a landmark for a better center':''));
+ }catch(e){
+  if(!f.isConnected||request!==nearbyLocationRequest)return;
+  const message=e.code===1?'Location permission was denied. Allow it in your browser or search for your town below.':e.code===3?'Location timed out. Try again or search for your town below.':e.message?.includes('invalid coordinates')?e.message:'Your current location is unavailable. Search for your town or enter coordinates below.';
+  status.textContent=message;throw Error(message);
+ }finally{clearTimeout(watchdog);}
+}
+document.addEventListener('change',e=>{
+ const f=e.target.closest?.('#nearby-form');
+ if(!f||!['lat','lng','radius_km'].includes(e.target.name))return;
+ nearbyLocationRequest++;
+ if(['lat','lng'].includes(e.target.name))f.elements.address.value='';
+ nearbyArea={lat:Number(f.elements.lat.value),lng:Number(f.elements.lng.value),radius_km:Number(f.elements.radius_km.value),label:f.elements.address.value||'Selected search coordinates'};
+ f.querySelector('#nearby-location-status').textContent='Search area changed. Click Find nearby places to refresh results.';clearNearbyResults();
+});

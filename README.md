@@ -48,6 +48,10 @@ For an explicit local option, install [Ollama](https://ollama.com/), run `ollama
 
 **Deployment files are included:** non-root Docker image, persistent Compose data volume and Gunicorn configuration. No paid hosting is provisioned. See [DEPLOYMENT.md](docs/DEPLOYMENT.md) for free-tier setup, commands, privacy, persistent storage and verification limits. See [VISION.md](docs/VISION.md) for the photo/queue contract.
 
+## Find restaurants near your location
+
+Open **Nearby network → Use my current location**, allow browser location access, choose a 1–10 km radius, confirm map-search permission and click **Find nearby places**. Or search your town/landmark, choose the correct result and search around it. Restaurants and cafés are shown nearest first; category buttons also show mapped shelters and community places. Location needs HTTPS or localhost; manual search works if permission is unavailable. This does not change your profile or track you in the background. See [nearby search details](docs/COMMUNITY.md).
+
 ## Try a complete rescue
 
 1. **Donor:** Share surplus. Upload/analyze a batch photo if available, then enter meals, weight, preparation/consumption times, declared storage temperature, total ambient exposure, allergens, packaging and pickup coordinates. Preview screening, then submit. Blocked declarations are recorded but cannot enter matching.
@@ -80,6 +84,7 @@ To verify an explicitly seeded running localhost demo across all four roles, run
 ```sh
 python -m pytest -q
 node --check annapurna/static/app.js   # optional: needs Node.js
+node --test tests/nearby-location.test.cjs
 ```
 
 Tests use isolated temporary SQLite databases. Coverage includes full role handoff, partial/zero receipts, dynamic expiry, blocked overrides, CSRF, authorization, public trace privacy, duplicate/concurrent claims, capacity and dietary/allergen/deadline filters, actual vehicle load, verification, input validation, OR-Tools routing and the fallback. See [verification notes](docs/VERIFICATION.md) for observed browser checks.
