@@ -20,9 +20,23 @@ NOTICE=('Planning estimate, not measured weight, a calibrated confidence interva
 def calculate(observation,d):
     if observation.get('food_present')!='yes' or observation.get('image_suitability')!='usable':
         abort(409,'Use a usable photo with visible food before estimating quantity.')
-    mode=choice(d,'mode',('count','container'))
+    mode=choice(d,'mode',('photo','count','container'))
     assumptions=[];volume=None;mass=None;visible=None;fill_source=None
-    if mode=='count':
+    if mode=='photo':
+        from .vision import validate_analysis
+        validate_analysis(observation)
+        q=observation.get('photo_quantity')
+        if not q:
+            abort(409,'This older analysis has no direct quantity estimate. Analyze a new photo to use photo-only estimation.')
+        if q['status']!='estimated':
+            abort(409,'The photo does not support a useful quantity estimate. '+q['evidence'])
+        mass=[q['weight_low_kg'],q['weight_high_kg']]
+        serving=q['portion_g']
+        portions=[math.floor(mass[0]*1000/serving),math.floor(mass[1]*1000/serving)]
+        assumptions=[*q['assumptions'],f"Visual basis: {q['basis'].replace('_',' ')}. {q['evidence']}",
+                     f'{serving:g} g of the pictured food per person. Portions are a planning proxy for people served, not a complete meal or nutritional guarantee.',
+                     'Photo-only estimate: real scale and depth were not measured; the weight interval is a heuristic, not a validated confidence interval.']
+    elif mode=='count':
         index=number(d,'item_index',0,19,True)
         items=observation['food_items']
         if index>=len(items) or type(items[index].get('visible_units')) is not int or items[index]['visible_units']<1:
@@ -75,7 +89,7 @@ def calculate(observation,d):
             f'{low*100:g}–{high*100:g}% fill from {fill_source}, plus heuristic ±15% geometry allowance.',
             f'{serving:g} g of this food per portion. A rice portion is not a complete meal.'])
     if mass and mass[1]>10000:abort(400,'Estimate exceeds the supported batch weight; check your dimensions and units.')
-    return dict(method='photo-calibration-v1',mode=mode,visible_units=visible,
+    return dict(method='photo-only-prior-v1' if mode=='photo' else 'photo-calibration-v1',mode=mode,visible_units=visible,
         volume_l_range=[round(v,2) for v in volume] if volume else None,
         weight_kg_range=[round(v,3) for v in mass] if mass else None,
         portions_range=portions,fill_source=fill_source,assumptions=assumptions,notice=NOTICE)

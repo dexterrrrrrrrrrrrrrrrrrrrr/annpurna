@@ -41,3 +41,8 @@ HTTP transport reads proxy settings from HTTP(S)_PROXY/NO_PROXY environment vari
 ## Calibrated quantity planning
 
 Prompt `food-evidence-v2` also requests a validated quantity hint: countable/bulk/uncertain, evidence, and nullable fill-fraction bounds. Only a single straight-sided bulk container with a visible rim and depth should receive a broad fill suggestion; top-down, covered or ambiguous views use null. Legacy v1 observations remain readable. The app does not request kilograms or servings from an unscaled picture. A separate authenticated calibration endpoint combines visible count or container geometry with explicit user assumptions and stores a planning range. Donor acknowledgement is required before attaching an estimate to the exact photo/listing. See [QUANTITY.md](QUANTITY.md) for arithmetic, uncertainty and limitations.
+
+
+## Direct photo quantities (v3)
+
+`food-evidence-v3` adds validated `photo_quantity` bounds and proposed serving grams. Automatic photo-only estimates are low-certainty visual priors, with scale assumptions recorded; unavailable results have null values. Legacy v1/v2 analyses remain supported. See [QUANTITY.md](QUANTITY.md) for conversion, review and limitations.

@@ -86,3 +86,70 @@ def test_retakes_or_non_food_cannot_produce_portion_estimates(app):
     o=observation();o['image_suitability']='retake'
     with app.test_request_context(),pytest.raises(Exception) as e:calculate(o,bulk())
     assert e.value.code==409
+
+
+def direct_observation(**changes):
+    o=counted()
+    o['photo_quantity']=dict(status='estimated',weight_low_kg=0.4,weight_high_kg=0.9,
+        portion_g=100,basis='typical_size_prior',assumptions=['Five bananas, assumed edible mass 80–180 g each.'],
+        evidence='Five visible fruits; size is assumed, not measured.')
+    o['photo_quantity'].update(changes)
+    return o
+
+
+def test_photo_only_needs_no_user_dimensions_or_portion_size(app):
+    with app.test_request_context():
+        q=calculate(direct_observation(),{'mode':'photo'})
+        assert q['method']=='photo-only-prior-v1'
+        assert q['weight_kg_range']==[0.4,0.9] and q['portions_range']==[4,9]
+        assert q['volume_l_range'] is None and 'not a validated' in q['assumptions'][-1]
+
+
+@pytest.mark.parametrize('changes',[
+ {'weight_low_kg':True},{'weight_high_kg':float('inf')},{'weight_low_kg':float('nan')},
+ {'weight_high_kg':0.5},{'portion_g':0},{'basis':'measured'},{'assumptions':[]},
+ {'status':'unavailable'}, {'weight_high_kg':10001}])
+def test_photo_quantity_rejects_unbounded_or_misleading_model_output(changes):
+    with pytest.raises(ValueError):validate_analysis(direct_observation(**changes))
+
+
+def test_unavailable_or_legacy_photo_does_not_invent_a_quantity(app):
+    o=direct_observation(status='unavailable',weight_low_kg=None,weight_high_kg=None,
+        portion_g=None,basis='insufficient_evidence',evidence='Food depth is hidden.')
+    assert validate_analysis(o)==o
+    with app.test_request_context():
+        for candidate in (o,counted()):
+            with pytest.raises(Exception) as e:calculate(candidate,{'mode':'photo'})
+            assert e.value.code==409
+    o=direct_observation();o['image_suitability']='retake'
+    with pytest.raises(ValueError):validate_analysis(o)
+
+
+def test_direct_photo_estimate_attaches_with_provenance_and_review(app,monkeypatch):
+    from annapurna.vision import process_queue
+    c=app.test_client();t=sign_in(c,'donor');pid=upload(c,t).json['id']
+    monkeypatch.setattr('annapurna.vision.infer',lambda image,**kwargs:dict(observations=direct_observation()))
+    process_queue(app)
+    r=post(c,t,f'/photos/{pid}/estimate',{'mode':'photo'});assert r.status_code==201
+    d=dict(payload(),photo_id=pid,estimate_id=r.json['id'],estimate_acknowledged=True,meals=4,weight=0.65)
+    created=post(c,t,'/foods',d);assert created.status_code==201
+    food=next(f for f in c.get('/api/state').json['foods'] if f['id']==created.json['id'])
+    assert food['status']=='pending' and food['quantity_estimate']['mode']=='photo'
+    assert food['quantity_estimate']['portions_range']==[4,9]
+
+
+def test_direct_bulk_uses_model_weight_and_serving_without_dimensions(app):
+    o=direct_observation(weight_low_kg=2,weight_high_kg=5,portion_g=250,
+        assumptions=['Assumed standard catering tray, visible rice fill; scale and depth unmeasured.'])
+    o['food_items']=[dict(name='Rice',visible_units=None,unit_type='bulk',evidence='Rice grains in an open tray.')]
+    with app.test_request_context():
+        q=calculate(o,{'mode':'photo'})
+        assert q['weight_kg_range']==[2,5] and q['portions_range']==[8,20]
+
+
+def test_quantity_output_suppresses_condition_claims():
+    o=direct_observation(assumptions=['Average edible mass 100 g per fruit.',
+        'The bananas are ripe but not overripe, indicating good edibility.'])
+    validate_analysis(o)
+    assert o['photo_quantity']['assumptions'][0]=='Average edible mass 100 g per fruit.'
+    assert 'not assessed' in o['photo_quantity']['assumptions'][1]
