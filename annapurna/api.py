@@ -250,6 +250,8 @@ def state():
         from .vision import photo_summary
         photo=one('SELECT * FROM food_photos WHERE food_id=?',(f['id'],))
         f['photo']=photo_summary(photo) if photo else None
+        estimate=one('SELECT result FROM quantity_estimates WHERE food_id=?',(f['id'],))
+        f['quantity_estimate']=json.loads(estimate['result']) if estimate else None
     deliveries = rows(delivery_query()+' ORDER BY d.id DESC')
     deliveries = [d for d in deliveries if role=='admin' or u['id'] in (d['donor_id'],d['ngo_id'],d['driver_id'])]
     for d in deliveries:
@@ -304,12 +306,18 @@ def create_food():
         if not photo: abort(403,'Use a photo uploaded by your account.')
         if photo['food_id'] or photo['status']!='complete':
             abort(409,'Wait for completed analysis and use a photo not already attached to a batch.')
+    estimate_id=declaration.get('estimate_id')
+    if estimate_id:
+        estimate=one('SELECT * FROM quantity_estimates WHERE id=? AND owner_id=?',(str(estimate_id),g.user['id']))
+        if not estimate or estimate['photo_id']!=photo_id or estimate['food_id']:abort(409,'Use your unattached estimate for this exact photo.')
+        if declaration.get('estimate_acknowledged') is not True:abort(400,'Acknowledge the planning estimate and confirm the proposed quantities.')
     f.update(donor_id=g.user['id'], screening=json.dumps(result),
              status='blocked' if result['result']=='blocked' else 'pending',created_at=stamp())
     cols=','.join(f)
     cursor=db().execute(f'INSERT INTO foods({cols}) VALUES({",".join("?" for _ in f)})',tuple(f.values()))
     if photo_id:
         db().execute('UPDATE food_photos SET food_id=? WHERE id=?',(cursor.lastrowid,photo_id))
+    if estimate_id:db().execute('UPDATE quantity_estimates SET food_id=? WHERE id=?',(cursor.lastrowid,estimate_id))
     audit('food.submitted',cursor.lastrowid,result['result'])
     db().commit()
     return jsonify(id=cursor.lastrowid,screening=result),201

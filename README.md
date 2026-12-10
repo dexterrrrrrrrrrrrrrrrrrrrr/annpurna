@@ -102,3 +102,11 @@ The development server is for local use. Hosting requires a production WSGI serv
 The actual [Zeeshan-X11/Ann-Seva repository](https://github.com/Zeeshan-X11/Ann-Seva) was inspected at commit `a3200deee7999785e17f686ef8008af08ef615ec` on December 9, 2026. It uses React/Vite, Express/TypeScript and MongoDB transactions, and implements manual donation/verification/allocation/delivery flows. Its optimizer and vision directories are reserved stubs. At inspection, GitHub returned `license: null` and the recursive tree contained no LICENSE file.
 
 This repository contains an **original implementation informed by those workflows**. No upstream source code, styling or assets have been copied, vendored or relicensed. The third-party repository was not modified. SQLite and Flask replace the multi-service setup to make a functional local MVP reproducible without MongoDB/Docker. The useful role, review, allocation, driver handoff, NGO receipt and audit concepts are retained. See [architecture](docs/ARCHITECTURE.md), [API](docs/API.md) and [provenance](docs/PROVENANCE.md).
+
+## Nearby organizations and food events
+
+Open **Nearby network** to find mapped restaurants, cafés, shelter homes, food banks and community facilities by distance. Save public leads and use their published contact information. Verified organizations can opt into the member directory, send/accept in-app connection requests and post food collection events with interest tracking. Map leads remain unverified, events are member-posted, and actual food still follows human review and the rescue workflow. See [Community setup and use](docs/COMMUNITY.md) and [map provider configuration](docs/MAPS.md). No new API key or paid service is required.
+
+## Estimate portions from a food photo
+
+After analyzing a batch photo, use **Estimate quantity and portions**. Countable items use the model’s visible count and units per portion. Bulk food uses measured container dimensions, visual/observed fill range, density assumptions and grams per portion. Review the range before copying it into the listing; the saved evidence remains explicitly estimated and needs human review. See [quantity estimation methods and limitations](docs/QUANTITY.md).

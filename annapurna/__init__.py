@@ -88,15 +88,20 @@ def create_app(config=None):
                       NVIDIA_MODEL='nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
                       NVIDIA_FREE_TIER_ONLY=env.get('NVIDIA_FREE_TIER_ONLY')=='1',
                       CLOUD_VISION_DAILY_LIMIT=min(100,max(0,int(env.get('CLOUD_VISION_DAILY_LIMIT','20')))),
+                      OVERPASS_URL=env.get('OVERPASS_URL','https://ovp.dresel.systems/api-as/interpreter'),
                       NOMINATIM_URL=env.get('NOMINATIM_URL','https://nominatim.openstreetmap.org'),
                       OSRM_URL=env.get('OSRM_URL','https://routing.openstreetmap.de/routed-car'),
-                      MAP_USER_AGENT=env.get('MAP_USER_AGENT','ANNAPURNA/1.0 food-rescue MVP'),
+                      MAP_USER_AGENT=env.get('MAP_USER_AGENT','ANNAPURNA/1.0 (https://github.com/dexterrrrrrrrrrrrrrrrrrrrr/annpurna)'),
                       VISION_TIMEOUT=180, VISION_WORKER=True,
                       TRUSTED_HOSTS=env.get('TRUSTED_HOSTS','localhost,127.0.0.1').split(','))
     if config:
         app.config.update(config)
     with app.app_context():
         db().executescript(SCHEMA)
+        from .community import SCHEMA as COMMUNITY_SCHEMA
+        db().executescript(COMMUNITY_SCHEMA)
+        from .quantity import SCHEMA as QUANTITY_SCHEMA
+        db().executescript(QUANTITY_SCHEMA)
         db().execute('BEGIN IMMEDIATE')
         # Existing photos retain their original local consent and provider after upgrading.
         photo_columns={row['name'] for row in db().execute('PRAGMA table_info(food_photos)')}
@@ -152,6 +157,10 @@ def create_app(config=None):
     app.register_blueprint(photos)
     from .maps import maps
     app.register_blueprint(maps)
+    from .community import community
+    app.register_blueprint(community)
+    from .quantity import quantity
+    app.register_blueprint(quantity)
     start_worker(app)
     from .seed import seed_command, admin_command
     app.cli.add_command(seed_command)
