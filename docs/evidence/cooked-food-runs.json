@@ -1,0 +1,778 @@
+{
+  "started_at": "2026-12-10T06:16:38.098018+00:00",
+  "base": "http://127.0.0.1:5056",
+  "provider": "NVIDIA Nemotron (cloud)",
+  "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+  "request": {
+    "mode": "photo"
+  },
+  "measurements_supplied": false,
+  "caveat": "No weighed ground truth: inference, consistency and arithmetic only; accuracy is unverified.",
+  "runs": [
+    {
+      "file": "rice.jpg",
+      "repetition": 1,
+      "input_sha256": "a68b087e328255f6103af4e3a954beb833c8564721c3bf9b65a35a75f479100f",
+      "photo_id": "9427c2b04924942c08ddc5e739939190",
+      "status": "complete",
+      "elapsed_seconds": 10.43,
+      "normalized_sha256": "4b6f89eb55046e683a2b926bbbf7d6bbbbc22a9ab12df85e0d1030aef2151b7f",
+      "analysis": {
+        "inference_ms": 8199,
+        "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+        "notice": "Visual observations are model suggestions, not a food safety test. Photos cannot establish pathogens, temperature history, hidden allergens, freshness or measured weight. Quantity and serving suggestions are approximate visual estimates. Verify handling and inspect in person.",
+        "observations": {
+          "food_items": [
+            {
+              "evidence": "A white bowl with blue rim containing cooked rice is clearly visible.",
+              "name": "cooked rice",
+              "unit_type": "bowl",
+              "visible_units": null
+            }
+          ],
+          "food_present": "yes",
+          "image_suitability": "usable",
+          "packaging": "open",
+          "photo_quantity": {
+            "assumptions": [
+              "cooked rice: visual volume prior with heuristic \u00b130% scale allowance = 140\u2013292.5 mL \u00d7 planning density 0.55\u20130.85 g/mL = 0.077\u20130.249 kg; 200 g per food portion. Volume and density are not measured.",
+              "A standard 250 mL bowl is assumed as the reference container.",
+              "The rice fills approximately 80-90% of the bowl's visible capacity.",
+              "The upper volume limit (225 mL) is 1.5 times the lower limit (200 mL) to satisfy the 1.5x requirement.",
+              "This is a portion of the pictured food, not a complete-meal or nutritional guarantee."
+            ],
+            "basis": "typical_size_prior",
+            "components": [
+              {
+                "assumptions": [
+                  "A standard 250 mL bowl is assumed as the reference container.",
+                  "The rice fills approximately 80-90% of the bowl's visible capacity.",
+                  "The upper volume limit (225 mL) is 1.5 times the lower limit (200 mL) to satisfy the 1.5x requirement."
+                ],
+                "density_g_ml_range": null,
+                "evidence": "The rice mound reaches near the rim of the bowl, indicating substantial fill without overflow.",
+                "food_type": "cooked_rice",
+                "name": "cooked rice",
+                "portion_g": null,
+                "unit_mass_g_range": null,
+                "visible_units": null,
+                "volume_ml_range": [
+                  200,
+                  225
+                ]
+              }
+            ],
+            "conversion_version": "visual-components-v1",
+            "evidence": "The rice appears to fill approximately 80-90% of a standard 250 mL bowl.",
+            "portion_g": 200,
+            "servings_range": [
+              0,
+              1
+            ],
+            "status": "estimated",
+            "weight_high_kg": 0.2486,
+            "weight_low_kg": 0.077
+          },
+          "quantity_hint": {
+            "evidence": "The rice fills the bowl but the exact fill fraction cannot be determined without depth measurement.",
+            "fill_fraction_high": null,
+            "fill_fraction_low": null,
+            "kind": "bulk"
+          },
+          "reviewer_checks": [],
+          "summary": "A bowl of cooked white rice is visible in the image.",
+          "visual_concerns": []
+        },
+        "prompt_version": "food-evidence-v4",
+        "provider": "NVIDIA Nemotron (cloud)"
+      },
+      "error": "",
+      "estimate_http_status": 201,
+      "estimate": {
+        "assumptions": [
+          "cooked rice: visual volume prior with heuristic \u00b130% scale allowance = 140\u2013292.5 mL \u00d7 planning density 0.55\u20130.85 g/mL = 0.077\u20130.249 kg; 200 g per food portion. Volume and density are not measured.",
+          "A standard 250 mL bowl is assumed as the reference container.",
+          "The rice fills approximately 80-90% of the bowl's visible capacity.",
+          "The upper volume limit (225 mL) is 1.5 times the lower limit (200 mL) to satisfy the 1.5x requirement.",
+          "This is a portion of the pictured food, not a complete-meal or nutritional guarantee.",
+          "Visual basis: typical size prior. The rice appears to fill approximately 80-90% of a standard 250 mL bowl.",
+          "200 g of the pictured food per person. Portions are a planning proxy, not a complete meal or nutritional guarantee.",
+          "Photo-only estimate: real scale and depth were not measured; the weight interval is a heuristic, not a validated confidence interval."
+        ],
+        "fill_source": null,
+        "id": "c1c5ed35e841348a48960150a8f40cb6",
+        "method": "visual-components-v1",
+        "mode": "photo",
+        "notice": "Planning estimate, not measured weight, a calibrated confidence interval, a complete meal or a safety assessment. Hidden food, perspective, recipe density and serving size can change the result. Check the batch before committing quantities; actual accepted meals remain recorded at receipt.",
+        "portions_range": [
+          0,
+          1
+        ],
+        "visible_units": null,
+        "volume_l_range": null,
+        "weight_kg_range": [
+          0.077,
+          0.249
+        ]
+      },
+      "arithmetic_matches": true,
+      "photo_only_provenance": true
+    },
+    {
+      "file": "rice.jpg",
+      "repetition": 2,
+      "input_sha256": "a68b087e328255f6103af4e3a954beb833c8564721c3bf9b65a35a75f479100f",
+      "photo_id": "555c1b6f58974a1114bacc7f33e3b20c",
+      "status": "complete",
+      "elapsed_seconds": 10.9,
+      "normalized_sha256": "4b6f89eb55046e683a2b926bbbf7d6bbbbc22a9ab12df85e0d1030aef2151b7f",
+      "analysis": {
+        "inference_ms": 9677,
+        "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+        "notice": "Visual observations are model suggestions, not a food safety test. Photos cannot establish pathogens, temperature history, hidden allergens, freshness or measured weight. Quantity and serving suggestions are approximate visual estimates. Verify handling and inspect in person.",
+        "observations": {
+          "food_items": [
+            {
+              "evidence": "White rice fills approximately 80-90% of a standard 250 mL bowl with blue rim.",
+              "name": "cooked rice",
+              "unit_type": "bowl",
+              "visible_units": null
+            }
+          ],
+          "food_present": "yes",
+          "image_suitability": "usable",
+          "packaging": "open",
+          "photo_quantity": {
+            "assumptions": [
+              "cooked rice: visual volume prior with heuristic \u00b130% scale allowance = 140\u2013292.5 mL \u00d7 planning density 0.55\u20130.85 g/mL = 0.077\u20130.249 kg; 200 g per food portion. Volume and density are not measured.",
+              "Standard 250 mL bowl assumed as reference container",
+              "Rice fills 80-90% of visible bowl volume",
+              "Model mass/density/serving claims are not used here; the structured conversion above governs the result.",
+              "This is a portion of the pictured food, not a complete-meal or nutritional guarantee."
+            ],
+            "basis": "typical_size_prior",
+            "components": [
+              {
+                "assumptions": [
+                  "Standard 250 mL bowl assumed as reference container",
+                  "Rice fills 80-90% of visible bowl volume",
+                  "Model mass/density/serving claims are not used here; the structured conversion above governs the result."
+                ],
+                "density_g_ml_range": null,
+                "evidence": "Rice fills approximately 80-90% of a standard 250 mL bowl with blue rim; grains appear plump and separate with slight clumping.",
+                "food_type": "cooked_rice",
+                "name": "cooked rice",
+                "portion_g": null,
+                "unit_mass_g_range": null,
+                "visible_units": null,
+                "volume_ml_range": [
+                  200,
+                  225
+                ]
+              }
+            ],
+            "conversion_version": "visual-components-v1",
+            "evidence": "Assumes standard 250 mL bowl capacity; rice volume estimated at 200-225 mL based on visible fill.",
+            "portion_g": 200,
+            "servings_range": [
+              0,
+              1
+            ],
+            "status": "estimated",
+            "weight_high_kg": 0.2486,
+            "weight_low_kg": 0.077
+          },
+          "quantity_hint": {
+            "evidence": "Rice fills approximately 80-90% of the visible bowl volume.",
+            "fill_fraction_high": null,
+            "fill_fraction_low": null,
+            "kind": "bulk"
+          },
+          "reviewer_checks": [
+            "Confirm rice type and preparation method",
+            "Verify portion size consistency with standard serving"
+          ],
+          "summary": "A bowl of cooked white rice is visible, filling most of the bowl.",
+          "visual_concerns": [
+            {
+              "evidence": "Rice grains are aggregated in some areas, suggesting possible moisture or starch issues.",
+              "issue": "Rice appears slightly clumped, possibly overcooked or sticky."
+            }
+          ]
+        },
+        "prompt_version": "food-evidence-v4",
+        "provider": "NVIDIA Nemotron (cloud)"
+      },
+      "error": "",
+      "estimate_http_status": 201,
+      "estimate": {
+        "assumptions": [
+          "cooked rice: visual volume prior with heuristic \u00b130% scale allowance = 140\u2013292.5 mL \u00d7 planning density 0.55\u20130.85 g/mL = 0.077\u20130.249 kg; 200 g per food portion. Volume and density are not measured.",
+          "Standard 250 mL bowl assumed as reference container",
+          "Rice fills 80-90% of visible bowl volume",
+          "Model mass/density/serving claims are not used here; the structured conversion above governs the result.",
+          "This is a portion of the pictured food, not a complete-meal or nutritional guarantee.",
+          "Visual basis: typical size prior. Assumes standard 250 mL bowl capacity; rice volume estimated at 200-225 mL based on visible fill.",
+          "200 g of the pictured food per person. Portions are a planning proxy, not a complete meal or nutritional guarantee.",
+          "Photo-only estimate: real scale and depth were not measured; the weight interval is a heuristic, not a validated confidence interval."
+        ],
+        "fill_source": null,
+        "id": "901613d508aa849bdba78a5a5e112857",
+        "method": "visual-components-v1",
+        "mode": "photo",
+        "notice": "Planning estimate, not measured weight, a calibrated confidence interval, a complete meal or a safety assessment. Hidden food, perspective, recipe density and serving size can change the result. Check the batch before committing quantities; actual accepted meals remain recorded at receipt.",
+        "portions_range": [
+          0,
+          1
+        ],
+        "visible_units": null,
+        "volume_l_range": null,
+        "weight_kg_range": [
+          0.077,
+          0.249
+        ]
+      },
+      "arithmetic_matches": true,
+      "photo_only_provenance": true
+    },
+    {
+      "file": "dal.jpg",
+      "repetition": 1,
+      "input_sha256": "2cd1aae23c6e502e7e4dd28b0f081f8509bd2f3b7ecc793c0df4940dedf8ae7e",
+      "photo_id": "8e9b67bb50c37d0c9e4229bbe199455b",
+      "status": "complete",
+      "elapsed_seconds": 10.17,
+      "normalized_sha256": "9cbf9153f15c80b123b27392a4505007b2ef5eedcb97c57077d635f2f6d2dc22",
+      "analysis": {
+        "inference_ms": 8119,
+        "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+        "notice": "Visual observations are model suggestions, not a food safety test. Photos cannot establish pathogens, temperature history, hidden allergens, freshness or measured weight. Quantity and serving suggestions are approximate visual estimates. Verify handling and inspect in person.",
+        "observations": {
+          "food_items": [
+            {
+              "evidence": "A metal bowl containing yellow lentil soup with visible garnishes (green herbs and brown spices) on a white plate.",
+              "name": "dal",
+              "unit_type": "bowl",
+              "visible_units": null
+            }
+          ],
+          "food_present": "yes",
+          "image_suitability": "usable",
+          "packaging": "open",
+          "photo_quantity": {
+            "assumptions": [
+              "dal: visual volume prior with heuristic \u00b130% scale allowance = 105\u2013325 mL \u00d7 planning density 0.9\u20131.1 g/mL = 0.095\u20130.358 kg; 150 g per food portion. Volume and density are not measured.",
+              "Standard 250 mL bowl assumed as reference capacity",
+              "Visible fill appears to occupy 60-100% of bowl volume",
+              "Garnishes occupy minimal volume and are not counted as separate food items",
+              "This is a portion of the pictured food, not a complete-meal or nutritional guarantee."
+            ],
+            "basis": "typical_size_prior",
+            "components": [
+              {
+                "assumptions": [
+                  "Standard 250 mL bowl assumed as reference capacity",
+                  "Visible fill appears to occupy 60-100% of bowl volume",
+                  "Garnishes occupy minimal volume and are not counted as separate food items"
+                ],
+                "density_g_ml_range": null,
+                "evidence": "Yellow lentil soup fills approximately 70-80% of the visible bowl volume based on surface level and meniscus.",
+                "food_type": "dal",
+                "name": "dal",
+                "portion_g": null,
+                "unit_mass_g_range": null,
+                "visible_units": null,
+                "volume_ml_range": [
+                  150,
+                  250
+                ]
+              }
+            ],
+            "conversion_version": "visual-components-v1",
+            "evidence": "Assuming a standard 250 mL serving bowl based on typical restaurant presentation.",
+            "portion_g": 150,
+            "servings_range": [
+              0,
+              2
+            ],
+            "status": "estimated",
+            "weight_high_kg": 0.3575,
+            "weight_low_kg": 0.0945
+          },
+          "quantity_hint": {
+            "evidence": "The bowl appears to be filled to near capacity, but exact fill level is indeterminable due to image quality and angle.",
+            "fill_fraction_high": null,
+            "fill_fraction_low": null,
+            "kind": "bulk"
+          },
+          "reviewer_checks": [
+            "Confirm if the yellow substance is dal or another lentil-based dish",
+            "Verify if the metal bowl is appropriate for serving hot food",
+            "Assess if garnishes are fresh and properly applied"
+          ],
+          "summary": "A bowl of yellow lentil soup (dal) with visible garnishes, served in a metal bowl with handles on a white plate.",
+          "visual_concerns": [
+            {
+              "evidence": "Background elements including another bowl and a glass are out of focus, making it difficult to assess the full context of the meal.",
+              "issue": "Blurred background and shallow depth of field"
+            }
+          ]
+        },
+        "prompt_version": "food-evidence-v4",
+        "provider": "NVIDIA Nemotron (cloud)"
+      },
+      "error": "",
+      "estimate_http_status": 201,
+      "estimate": {
+        "assumptions": [
+          "dal: visual volume prior with heuristic \u00b130% scale allowance = 105\u2013325 mL \u00d7 planning density 0.9\u20131.1 g/mL = 0.095\u20130.358 kg; 150 g per food portion. Volume and density are not measured.",
+          "Standard 250 mL bowl assumed as reference capacity",
+          "Visible fill appears to occupy 60-100% of bowl volume",
+          "Garnishes occupy minimal volume and are not counted as separate food items",
+          "This is a portion of the pictured food, not a complete-meal or nutritional guarantee.",
+          "Visual basis: typical size prior. Assuming a standard 250 mL serving bowl based on typical restaurant presentation.",
+          "150 g of the pictured food per person. Portions are a planning proxy, not a complete meal or nutritional guarantee.",
+          "Photo-only estimate: real scale and depth were not measured; the weight interval is a heuristic, not a validated confidence interval."
+        ],
+        "fill_source": null,
+        "id": "a935e7273ecae73ab820af0044d14730",
+        "method": "visual-components-v1",
+        "mode": "photo",
+        "notice": "Planning estimate, not measured weight, a calibrated confidence interval, a complete meal or a safety assessment. Hidden food, perspective, recipe density and serving size can change the result. Check the batch before committing quantities; actual accepted meals remain recorded at receipt.",
+        "portions_range": [
+          0,
+          2
+        ],
+        "visible_units": null,
+        "volume_l_range": null,
+        "weight_kg_range": [
+          0.095,
+          0.357
+        ]
+      },
+      "arithmetic_matches": true,
+      "photo_only_provenance": true
+    },
+    {
+      "file": "dal.jpg",
+      "repetition": 2,
+      "input_sha256": "2cd1aae23c6e502e7e4dd28b0f081f8509bd2f3b7ecc793c0df4940dedf8ae7e",
+      "photo_id": "9c65b8dd581cfd831f3755813b3823bc",
+      "status": "complete",
+      "elapsed_seconds": 10.27,
+      "normalized_sha256": "9cbf9153f15c80b123b27392a4505007b2ef5eedcb97c57077d635f2f6d2dc22",
+      "analysis": {
+        "inference_ms": 9034,
+        "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+        "notice": "Visual observations are model suggestions, not a food safety test. Photos cannot establish pathogens, temperature history, hidden allergens, freshness or measured weight. Quantity and serving suggestions are approximate visual estimates. Verify handling and inspect in person.",
+        "observations": {
+          "food_items": [
+            {
+              "evidence": "A metal bowl containing yellow lentil soup with visible garnishes (green herbs and brown spices) on a white plate.",
+              "name": "dal",
+              "unit_type": "bowl",
+              "visible_units": null
+            }
+          ],
+          "food_present": "yes",
+          "image_suitability": "usable",
+          "packaging": "open",
+          "photo_quantity": {
+            "assumptions": [
+              "dal: visual volume prior with heuristic \u00b130% scale allowance = 105\u2013325 mL \u00d7 planning density 0.9\u20131.1 g/mL = 0.095\u20130.358 kg; 150 g per food portion. Volume and density are not measured.",
+              "Standard 250 mL bowl assumed as reference capacity",
+              "Visible fill appears to occupy approximately 60-100% of bowl volume",
+              "Garnishes (green herbs and brown spices) are surface-level and do not contribute significantly to volume",
+              "This is a portion of the pictured food, not a complete-meal or nutritional guarantee."
+            ],
+            "basis": "typical_size_prior",
+            "components": [
+              {
+                "assumptions": [
+                  "Standard 250 mL bowl assumed as reference capacity",
+                  "Visible fill appears to occupy approximately 60-100% of bowl volume",
+                  "Garnishes (green herbs and brown spices) are surface-level and do not contribute significantly to volume"
+                ],
+                "density_g_ml_range": null,
+                "evidence": "Yellow lentil soup fills approximately 70-80% of the visible bowl volume; garnishes are surface-decorative and do not affect bulk volume measurement.",
+                "food_type": "dal",
+                "name": "dal",
+                "portion_g": null,
+                "unit_mass_g_range": null,
+                "visible_units": null,
+                "volume_ml_range": [
+                  150,
+                  250
+                ]
+              }
+            ],
+            "conversion_version": "visual-components-v1",
+            "evidence": "Assuming a standard 250 mL serving bowl based on typical restaurant presentation.",
+            "portion_g": 150,
+            "servings_range": [
+              0,
+              2
+            ],
+            "status": "estimated",
+            "weight_high_kg": 0.3575,
+            "weight_low_kg": 0.0945
+          },
+          "quantity_hint": {
+            "evidence": "The bowl appears to be partially filled with dal, but the exact fill level is unclear due to blur and angle.",
+            "fill_fraction_high": null,
+            "fill_fraction_low": null,
+            "kind": "bulk"
+          },
+          "reviewer_checks": [
+            "Confirm if the yellow substance is dal or another lentil-based dish",
+            "Verify if the metal bowl is appropriate for serving hot food",
+            "Assess if garnishes are fresh and properly applied"
+          ],
+          "summary": "A bowl of yellow lentil soup (dal) with visible garnishes, served in a metal bowl with handles on a white plate.",
+          "visual_concerns": [
+            {
+              "evidence": "Background elements including another bowl and a glass are out of focus, making it difficult to assess the full context of the meal.",
+              "issue": "Blurred background and shallow depth of field"
+            }
+          ]
+        },
+        "prompt_version": "food-evidence-v4",
+        "provider": "NVIDIA Nemotron (cloud)"
+      },
+      "error": "",
+      "estimate_http_status": 201,
+      "estimate": {
+        "assumptions": [
+          "dal: visual volume prior with heuristic \u00b130% scale allowance = 105\u2013325 mL \u00d7 planning density 0.9\u20131.1 g/mL = 0.095\u20130.358 kg; 150 g per food portion. Volume and density are not measured.",
+          "Standard 250 mL bowl assumed as reference capacity",
+          "Visible fill appears to occupy approximately 60-100% of bowl volume",
+          "Garnishes (green herbs and brown spices) are surface-level and do not contribute significantly to volume",
+          "This is a portion of the pictured food, not a complete-meal or nutritional guarantee.",
+          "Visual basis: typical size prior. Assuming a standard 250 mL serving bowl based on typical restaurant presentation.",
+          "150 g of the pictured food per person. Portions are a planning proxy, not a complete meal or nutritional guarantee.",
+          "Photo-only estimate: real scale and depth were not measured; the weight interval is a heuristic, not a validated confidence interval."
+        ],
+        "fill_source": null,
+        "id": "bfe023270f607289bdf837d93154dffe",
+        "method": "visual-components-v1",
+        "mode": "photo",
+        "notice": "Planning estimate, not measured weight, a calibrated confidence interval, a complete meal or a safety assessment. Hidden food, perspective, recipe density and serving size can change the result. Check the batch before committing quantities; actual accepted meals remain recorded at receipt.",
+        "portions_range": [
+          0,
+          2
+        ],
+        "visible_units": null,
+        "volume_l_range": null,
+        "weight_kg_range": [
+          0.095,
+          0.357
+        ]
+      },
+      "arithmetic_matches": true,
+      "photo_only_provenance": true
+    },
+    {
+      "file": "rice-dal.jpg",
+      "repetition": 1,
+      "input_sha256": "6e8e835a7f652c9cad3bd5cef95e2d92f86b60432360fd67dfdb418998b15a83",
+      "photo_id": "5f820029bbcb7eb18cafa0a306c271d2",
+      "status": "complete",
+      "elapsed_seconds": 12.52,
+      "normalized_sha256": "c232565ae319eba75bb638232275213b0cee3d85612ffb75e635b495d32db86b",
+      "analysis": {
+        "inference_ms": 10707,
+        "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+        "notice": "Visual observations are model suggestions, not a food safety test. Photos cannot establish pathogens, temperature history, hidden allergens, freshness or measured weight. Quantity and serving suggestions are approximate visual estimates. Verify handling and inspect in person.",
+        "observations": {
+          "food_items": [
+            {
+              "evidence": "A mound of cooked rice on a white plate",
+              "name": "rice",
+              "unit_type": "bowl",
+              "visible_units": null
+            },
+            {
+              "evidence": "A white bowl containing yellow dal with curry leaves",
+              "name": "dal",
+              "unit_type": "bowl",
+              "visible_units": null
+            }
+          ],
+          "food_present": "yes",
+          "image_suitability": "usable",
+          "packaging": "open",
+          "photo_quantity": {
+            "assumptions": [
+              "rice: visual volume prior with heuristic \u00b130% scale allowance = 105\u2013390 mL \u00d7 planning density 0.55\u20130.85 g/mL = 0.058\u20130.332 kg; 200 g per food portion. Volume and density are not measured.",
+              "Model mass/density/serving claims are not used here; the structured conversion above governs the result.",
+              "Model mass/density/serving claims are not used here; the structured conversion above governs the result.",
+              "dal: visual volume prior with heuristic \u00b130% scale allowance = 140\u2013390 mL \u00d7 planning density 0.9\u20131.1 g/mL = 0.126\u20130.429 kg; 150 g per food portion. Volume and density are not measured.",
+              "Dal fills approximately 3/4 of a standard 250 mL bowl",
+              "Model mass/density/serving claims are not used here; the structured conversion above governs the result.",
+              "Mixed-food portions are limited by the least available required component; separate rice/dal serving counts are not added. These portion sizes are editable planning conventions, not nutrition advice or complete-meal certification."
+            ],
+            "basis": "typical_size_prior",
+            "components": [
+              {
+                "assumptions": [
+                  "Model mass/density/serving claims are not used here; the structured conversion above governs the result.",
+                  "Model mass/density/serving claims are not used here; the structured conversion above governs the result."
+                ],
+                "density_g_ml_range": null,
+                "evidence": "Rice mound appears to occupy 150-300 mL of volume on the plate",
+                "food_type": "cooked_rice",
+                "name": "rice",
+                "portion_g": null,
+                "unit_mass_g_range": null,
+                "visible_units": null,
+                "volume_ml_range": [
+                  150,
+                  300
+                ]
+              },
+              {
+                "assumptions": [
+                  "Dal fills approximately 3/4 of a standard 250 mL bowl",
+                  "Model mass/density/serving claims are not used here; the structured conversion above governs the result."
+                ],
+                "density_g_ml_range": null,
+                "evidence": "Dal fills the bowl to approximately 200-300 mL volume",
+                "food_type": "dal",
+                "name": "dal",
+                "portion_g": null,
+                "unit_mass_g_range": null,
+                "visible_units": null,
+                "volume_ml_range": [
+                  200,
+                  300
+                ]
+              }
+            ],
+            "conversion_version": "visual-components-v1",
+            "evidence": "Assuming standard 250 mL bowl for dal and typical plate size for rice",
+            "portion_g": null,
+            "servings_range": [
+              0,
+              1
+            ],
+            "status": "estimated",
+            "weight_high_kg": 0.7605,
+            "weight_low_kg": 0.1838
+          },
+          "quantity_hint": {
+            "evidence": "No scale or depth measurement visible; rice and dal appear to be bulk portions",
+            "fill_fraction_high": null,
+            "fill_fraction_low": null,
+            "kind": "bulk"
+          },
+          "reviewer_checks": [
+            "Confirm rice and dal are separate components",
+            "Verify bowl is not empty",
+            "Assess if rice portion is sufficient for a meal"
+          ],
+          "summary": "A plate with cooked rice and a bowl of dal with curry leaves.",
+          "visual_concerns": [
+            {
+              "evidence": "Rice mound appears to fill approximately half of the plate's visible surface area",
+              "issue": "Uncertain volume of rice"
+            },
+            {
+              "evidence": "Dal fills the bowl to approximately 3/4 capacity, but exact volume is unclear",
+              "issue": "Uncertain volume of dal"
+            }
+          ]
+        },
+        "prompt_version": "food-evidence-v4",
+        "provider": "NVIDIA Nemotron (cloud)"
+      },
+      "error": "",
+      "estimate_http_status": 201,
+      "estimate": {
+        "assumptions": [
+          "rice: visual volume prior with heuristic \u00b130% scale allowance = 105\u2013390 mL \u00d7 planning density 0.55\u20130.85 g/mL = 0.058\u20130.332 kg; 200 g per food portion. Volume and density are not measured.",
+          "Model mass/density/serving claims are not used here; the structured conversion above governs the result.",
+          "Model mass/density/serving claims are not used here; the structured conversion above governs the result.",
+          "dal: visual volume prior with heuristic \u00b130% scale allowance = 140\u2013390 mL \u00d7 planning density 0.9\u20131.1 g/mL = 0.126\u20130.429 kg; 150 g per food portion. Volume and density are not measured.",
+          "Dal fills approximately 3/4 of a standard 250 mL bowl",
+          "Model mass/density/serving claims are not used here; the structured conversion above governs the result.",
+          "Mixed-food portions are limited by the least available required component; separate rice/dal serving counts are not added. These portion sizes are editable planning conventions, not nutrition advice or complete-meal certification.",
+          "Visual basis: typical size prior. Assuming standard 250 mL bowl for dal and typical plate size for rice",
+          "Mixed-food serving count uses the limiting component. Portions are a planning proxy, not a complete meal or nutritional guarantee.",
+          "Photo-only estimate: real scale and depth were not measured; the weight interval is a heuristic, not a validated confidence interval."
+        ],
+        "fill_source": null,
+        "id": "e6bbdc12f086743bc339856239fad13b",
+        "method": "visual-components-v1",
+        "mode": "photo",
+        "notice": "Planning estimate, not measured weight, a calibrated confidence interval, a complete meal or a safety assessment. Hidden food, perspective, recipe density and serving size can change the result. Check the batch before committing quantities; actual accepted meals remain recorded at receipt.",
+        "portions_range": [
+          0,
+          1
+        ],
+        "visible_units": null,
+        "volume_l_range": null,
+        "weight_kg_range": [
+          0.184,
+          0.76
+        ]
+      },
+      "arithmetic_matches": true,
+      "photo_only_provenance": true
+    },
+    {
+      "file": "rice-dal.jpg",
+      "repetition": 2,
+      "input_sha256": "6e8e835a7f652c9cad3bd5cef95e2d92f86b60432360fd67dfdb418998b15a83",
+      "photo_id": "00fca7ea02d48cd463d8b1d9b6c0c89f",
+      "status": "complete",
+      "elapsed_seconds": 12.54,
+      "normalized_sha256": "c232565ae319eba75bb638232275213b0cee3d85612ffb75e635b495d32db86b",
+      "analysis": {
+        "inference_ms": 11261,
+        "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+        "notice": "Visual observations are model suggestions, not a food safety test. Photos cannot establish pathogens, temperature history, hidden allergens, freshness or measured weight. Quantity and serving suggestions are approximate visual estimates. Verify handling and inspect in person.",
+        "observations": {
+          "food_items": [
+            {
+              "evidence": "White rice visible in a white bowl on a plate",
+              "name": "cooked rice",
+              "unit_type": "bowl",
+              "visible_units": null
+            },
+            {
+              "evidence": "Yellow dal with curry leaves in a white bowl",
+              "name": "dal",
+              "unit_type": "bowl",
+              "visible_units": null
+            }
+          ],
+          "food_present": "yes",
+          "image_suitability": "usable",
+          "packaging": "open",
+          "photo_quantity": {
+            "assumptions": [
+              "cooked rice: visual volume prior with heuristic \u00b130% scale allowance = 105\u2013260 mL \u00d7 planning density 0.55\u20130.85 g/mL = 0.058\u20130.221 kg; 200 g per food portion. Volume and density are not measured.",
+              "Standard 250 mL bowl assumed as reference",
+              "Rice fills approximately 60-70% of visible bowl volume",
+              "Model mass/density/serving claims are not used here; the structured conversion above governs the result.",
+              "dal: visual volume prior with heuristic \u00b130% scale allowance = 140\u2013325 mL \u00d7 planning density 0.9\u20131.1 g/mL = 0.126\u20130.358 kg; 150 g per food portion. Volume and density are not measured.",
+              "Standard 250 mL bowl assumed as reference",
+              "Dal fills approximately 80% of visible bowl volume",
+              "Model mass/density/serving claims are not used here; the structured conversion above governs the result.",
+              "Mixed-food portions are limited by the least available required component; separate rice/dal serving counts are not added. These portion sizes are editable planning conventions, not nutrition advice or complete-meal certification."
+            ],
+            "basis": "typical_size_prior",
+            "components": [
+              {
+                "assumptions": [
+                  "Standard 250 mL bowl assumed as reference",
+                  "Rice fills approximately 60-70% of visible bowl volume",
+                  "Model mass/density/serving claims are not used here; the structured conversion above governs the result."
+                ],
+                "density_g_ml_range": null,
+                "evidence": "White rice visible in bowl occupying approximately 60-70% of apparent volume",
+                "food_type": "cooked_rice",
+                "name": "cooked rice",
+                "portion_g": null,
+                "unit_mass_g_range": null,
+                "visible_units": null,
+                "volume_ml_range": [
+                  150,
+                  200
+                ]
+              },
+              {
+                "assumptions": [
+                  "Standard 250 mL bowl assumed as reference",
+                  "Dal fills approximately 80% of visible bowl volume",
+                  "Model mass/density/serving claims are not used here; the structured conversion above governs the result."
+                ],
+                "density_g_ml_range": null,
+                "evidence": "Yellow dal with curry leaves visible in bowl filling approximately 80% of apparent volume",
+                "food_type": "dal",
+                "name": "dal",
+                "portion_g": null,
+                "unit_mass_g_range": null,
+                "visible_units": null,
+                "volume_ml_range": [
+                  200,
+                  250
+                ]
+              }
+            ],
+            "conversion_version": "visual-components-v1",
+            "evidence": "Assuming standard 250 mL bowl capacity based on typical serving size",
+            "portion_g": null,
+            "servings_range": [
+              0,
+              1
+            ],
+            "status": "estimated",
+            "weight_high_kg": 0.5785,
+            "weight_low_kg": 0.1838
+          },
+          "quantity_hint": {
+            "evidence": "Rice fills approximately 60-70% of the bowl's visible capacity",
+            "fill_fraction_high": null,
+            "fill_fraction_low": null,
+            "kind": "bulk"
+          },
+          "reviewer_checks": [
+            "Confirm rice is cooked and not raw",
+            "Verify dal is prepared food and not raw ingredients",
+            "Check for any visible spoilage or contamination"
+          ],
+          "summary": "A plate with cooked rice and a bowl of dal with curry leaves.",
+          "visual_concerns": [
+            {
+              "evidence": "Rice appears to fill approximately 60-70% of the bowl volume",
+              "issue": "Rice portion size and fill level not precisely measurable"
+            },
+            {
+              "evidence": "Dal contains visible curry leaves and small solid particles but texture and exact ingredients are not fully discernible",
+              "issue": "Dal consistency and ingredient visibility unclear"
+            }
+          ]
+        },
+        "prompt_version": "food-evidence-v4",
+        "provider": "NVIDIA Nemotron (cloud)"
+      },
+      "error": "",
+      "estimate_http_status": 201,
+      "estimate": {
+        "assumptions": [
+          "cooked rice: visual volume prior with heuristic \u00b130% scale allowance = 105\u2013260 mL \u00d7 planning density 0.55\u20130.85 g/mL = 0.058\u20130.221 kg; 200 g per food portion. Volume and density are not measured.",
+          "Standard 250 mL bowl assumed as reference",
+          "Rice fills approximately 60-70% of visible bowl volume",
+          "Model mass/density/serving claims are not used here; the structured conversion above governs the result.",
+          "dal: visual volume prior with heuristic \u00b130% scale allowance = 140\u2013325 mL \u00d7 planning density 0.9\u20131.1 g/mL = 0.126\u20130.358 kg; 150 g per food portion. Volume and density are not measured.",
+          "Standard 250 mL bowl assumed as reference",
+          "Dal fills approximately 80% of visible bowl volume",
+          "Model mass/density/serving claims are not used here; the structured conversion above governs the result.",
+          "Mixed-food portions are limited by the least available required component; separate rice/dal serving counts are not added. These portion sizes are editable planning conventions, not nutrition advice or complete-meal certification.",
+          "Visual basis: typical size prior. Assuming standard 250 mL bowl capacity based on typical serving size",
+          "Mixed-food serving count uses the limiting component. Portions are a planning proxy, not a complete meal or nutritional guarantee.",
+          "Photo-only estimate: real scale and depth were not measured; the weight interval is a heuristic, not a validated confidence interval."
+        ],
+        "fill_source": null,
+        "id": "8414d04ed71508edba6e758f87754f43",
+        "method": "visual-components-v1",
+        "mode": "photo",
+        "notice": "Planning estimate, not measured weight, a calibrated confidence interval, a complete meal or a safety assessment. Hidden food, perspective, recipe density and serving size can change the result. Check the batch before committing quantities; actual accepted meals remain recorded at receipt.",
+        "portions_range": [
+          0,
+          1
+        ],
+        "visible_units": null,
+        "volume_l_range": null,
+        "weight_kg_range": [
+          0.184,
+          0.579
+        ]
+      },
+      "arithmetic_matches": true,
+      "photo_only_provenance": true
+    }
+  ],
+  "finished_at": "2026-12-10T06:17:45.073968+00:00"
+}

@@ -1,0 +1,44 @@
+[
+  {
+    "id": "rice",
+    "title": "A bowl of rice",
+    "file": "rice.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/d/d6/A_bowl_of_rice.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:A_bowl_of_rice.jpg",
+    "author": "Douglas Perkins",
+    "license": "CC0 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "a68b087e328255f6103af4e3a954beb833c8564721c3bf9b65a35a75f479100f",
+    "bytes": 1009369,
+    "ground_truth_weight_kg": null,
+    "ground_truth_servings": null
+  },
+  {
+    "id": "dal",
+    "title": "Daal after Tadka Pulse Soup India",
+    "file": "dal.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/3/39/Daal_after_Tadka_Pulse_Soup_India.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Daal_after_Tadka_Pulse_Soup_India.jpg",
+    "author": "aimee rivers",
+    "license": "CC BY-SA 2.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/2.0/",
+    "sha256": "2cd1aae23c6e502e7e4dd28b0f081f8509bd2f3b7ecc793c0df4940dedf8ae7e",
+    "bytes": 682312,
+    "ground_truth_weight_kg": null,
+    "ground_truth_servings": null
+  },
+  {
+    "id": "rice-dal",
+    "title": "Daal Tadka with Steamed Rice",
+    "file": "rice-dal.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/f/f3/Daal_Tadka_with_Steamed_Rice.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Daal_Tadka_with_Steamed_Rice.jpg",
+    "author": "CookNJoy",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "sha256": "6e8e835a7f652c9cad3bd5cef95e2d92f86b60432360fd67dfdb418998b15a83",
+    "bytes": 781182,
+    "ground_truth_weight_kg": null,
+    "ground_truth_servings": null
+  }
+]

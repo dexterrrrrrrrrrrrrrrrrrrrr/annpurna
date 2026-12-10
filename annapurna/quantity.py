@@ -32,9 +32,9 @@ def calculate(observation,d):
             abort(409,'The photo does not support a useful quantity estimate. '+q['evidence'])
         mass=[q['weight_low_kg'],q['weight_high_kg']]
         serving=q['portion_g']
-        portions=[math.floor(mass[0]*1000/serving),math.floor(mass[1]*1000/serving)]
+        portions=q.get('servings_range') or [math.floor(mass[0]*1000/serving),math.floor(mass[1]*1000/serving)]
         assumptions=[*q['assumptions'],f"Visual basis: {q['basis'].replace('_',' ')}. {q['evidence']}",
-                     f'{serving:g} g of the pictured food per person. Portions are a planning proxy for people served, not a complete meal or nutritional guarantee.',
+                     (f'{serving:g} g of the pictured food per person.' if serving is not None else 'Mixed-food serving count uses the limiting component.')+' Portions are a planning proxy, not a complete meal or nutritional guarantee.',
                      'Photo-only estimate: real scale and depth were not measured; the weight interval is a heuristic, not a validated confidence interval.']
     elif mode=='count':
         index=number(d,'item_index',0,19,True)
@@ -89,7 +89,7 @@ def calculate(observation,d):
             f'{low*100:g}–{high*100:g}% fill from {fill_source}, plus heuristic ±15% geometry allowance.',
             f'{serving:g} g of this food per portion. A rice portion is not a complete meal.'])
     if mass and mass[1]>10000:abort(400,'Estimate exceeds the supported batch weight; check your dimensions and units.')
-    return dict(method='photo-only-prior-v1' if mode=='photo' else 'photo-calibration-v1',mode=mode,visible_units=visible,
+    return dict(method=('visual-components-v1' if observation.get('photo_quantity',{}).get('conversion_version') else 'photo-only-prior-v1') if mode=='photo' else 'photo-calibration-v1',mode=mode,visible_units=visible,
         volume_l_range=[round(v,2) for v in volume] if volume else None,
         weight_kg_range=[round(v,3) for v in mass] if mass else None,
         portions_range=portions,fill_source=fill_source,assumptions=assumptions,notice=NOTICE)

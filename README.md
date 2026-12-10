@@ -75,7 +75,7 @@ NGOs/admins can report an issue and cancel an active rescue, releasing the deman
 
 ## Tests
 
-To verify an explicitly seeded running localhost demo across all four roles, run `python scripts/smoke.py --url http://127.0.0.1:5056` (use your actual local port). This creates labeled test records and verifies partial receipt, reservations, analytics, routes and public trace privacy through real HTTP. Photo inference is checked separately and requires provider credentials.
+To verify an explicitly seeded running localhost demo across all four roles, run `python scripts/smoke.py --url http://127.0.0.1:5056` (use your actual local port). This creates labeled test records and verifies partial receipt, reservations, analytics, routes and public trace privacy through real HTTP. Photo inference is checked separately and requires provider credentials. Real cooked-rice/dal uploads and their limitations are documented in [the cooked-food test report](docs/COOKED_PHOTO_VALIDATION.md). To repeat on an isolated seeded demo with explicit cloud-upload consent: `python scripts/photo-smoke.py rice.jpg dal.jpg --repeat 2 --consent-cloud-upload --report photo-report.json`. Cloud limits apply; no food listing is created.
 
 ```sh
 python -m pytest -q

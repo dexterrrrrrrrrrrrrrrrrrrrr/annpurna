@@ -1,0 +1,32 @@
+[
+  {
+    "file": "rice.jpg",
+    "repetition": 1,
+    "independent_arithmetic_matches": true
+  },
+  {
+    "file": "rice.jpg",
+    "repetition": 2,
+    "independent_arithmetic_matches": true
+  },
+  {
+    "file": "dal.jpg",
+    "repetition": 1,
+    "independent_arithmetic_matches": true
+  },
+  {
+    "file": "dal.jpg",
+    "repetition": 2,
+    "independent_arithmetic_matches": true
+  },
+  {
+    "file": "rice-dal.jpg",
+    "repetition": 1,
+    "independent_arithmetic_matches": true
+  },
+  {
+    "file": "rice-dal.jpg",
+    "repetition": 2,
+    "independent_arithmetic_matches": true
+  }
+]
