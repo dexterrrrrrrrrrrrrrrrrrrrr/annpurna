@@ -27,3 +27,14 @@ html,body{overflow-x:clip}
 .network-hero{background:#e8efe4;border:1px solid #d6e3d1;border-radius:20px;padding:32px;margin-bottom:24px}.network-hero h2{font-family:Georgia,serif;font-size:32px;max-width:650px;line-height:1.2}.network-hero p{max-width:720px}.network-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:20px 0}.network-card{border:1px solid var(--border,#e2e7df);border-radius:16px;padding:22px;min-width:0;background:#fff;overflow-wrap:anywhere}.network-card h3{font-size:20px;margin:12px 0}.network-card p{line-height:1.6}.network-card .detail-actions{flex-wrap:wrap}.network-card .button{white-space:normal}#community-results>.panel{margin-top:24px}#nearby-form>.button{margin:12px 8px 8px 0}#nearby-map{margin-top:20px}@media(max-width:600px){.network-hero{padding:22px}.network-hero h2{font-size:27px}.network-grid{grid-template-columns:1fr}}
 
 .quantity-panel{margin-top:24px;padding:22px;border:1px solid #b9d5c5;border-radius:16px;background:#f4f8f1}.quantity-panel h3{font-size:22px}.quantity-panel [hidden]{display:none!important}.quantity-panel .button{margin:12px 0}.quantity-panel .notice li{margin:6px 0}
+
+/* Read-only operational assistant */
+.assistant-layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(260px,1fr);gap:24px;align-items:start}
+.assistant-prompts{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.assistant-prompts .button{font-size:12px;padding:8px 12px}
+.assistant-messages{max-height:480px;overflow-y:auto;overscroll-behavior:contain;padding:4px;margin-bottom:20px}
+.assistant-message{padding:16px;border:1px solid #dce8df;border-radius:14px;margin:12px 0;background:#f5f9f6;overflow-wrap:anywhere}
+.assistant-message.question{margin-left:28px;background:#e7f0eb}.assistant-answer{white-space:pre-wrap;line-height:1.7}
+.assistant-message small{color:#52685e}.assistant-conversation form{display:grid;gap:14px}.assistant-conversation textarea{width:100%;resize:vertical}
+.assistant-task{border-top:1px solid #dce8df;padding:16px 0;overflow-wrap:anywhere}.assistant-task.urgent{border-left:3px solid #b76b2c;padding-left:12px}
+.assistant-inbox .notice{margin:14px 0}.assistant-intro{margin-bottom:24px}
+@media(max-width:1050px){.assistant-layout{grid-template-columns:1fr}.assistant-messages{max-height:420px}.assistant-conversation,.assistant-inbox{min-width:0}}

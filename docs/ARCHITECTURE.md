@@ -68,3 +68,7 @@ SQLite plus the Flask development server suits a small local demonstration. Publ
 ## Photo evidence and vision
 
 `food_photos` stores normalized private image bytes, ownership, an optional unique batch attachment, image hash, quality metrics, queue state and structured model results. Photo-backed approvals require separate acknowledgement of the image/model findings as well as physical inspection. See [VISION.md](VISION.md) for the inference contract, security boundaries, worker recovery and evaluation limits.
+
+## Operational assistant
+
+assistant.py provides role-scoped live retrieval and deterministic fact/next-step answers. Optional NVIDIA intent interpretation receives only a consented question, returns an allowlisted intent/explicit ID and cannot mutate business records. assistant_requests persists timestamp-only request quotas; local lookup continues when cloud interpretation is unavailable. static/assistant.js adds source-linked conversation and a deadline/responsibility inbox. See ASSISTANT.md for verification and current limits.

@@ -92,6 +92,7 @@ def create_app(config=None):
                       NOMINATIM_URL=env.get('NOMINATIM_URL','https://nominatim.openstreetmap.org'),
                       OSRM_URL=env.get('OSRM_URL','https://routing.openstreetmap.de/routed-car'),
                       MAP_USER_AGENT=env.get('MAP_USER_AGENT','ANNAPURNA/1.0 (https://github.com/dexterrrrrrrrrrrrrrrrrrrrr/annpurna)'),
+                      ASSISTANT_DAILY_LIMIT=min(50,max(0,int(env.get('ASSISTANT_DAILY_LIMIT','20')))),
                       VISION_TIMEOUT=180, VISION_WORKER=True,
                       TRUSTED_HOSTS=env.get('TRUSTED_HOSTS','localhost,127.0.0.1').split(','))
     if config:
@@ -102,6 +103,8 @@ def create_app(config=None):
         db().executescript(COMMUNITY_SCHEMA)
         from .quantity import SCHEMA as QUANTITY_SCHEMA
         db().executescript(QUANTITY_SCHEMA)
+        from .assistant import SCHEMA as ASSISTANT_SCHEMA
+        db().executescript(ASSISTANT_SCHEMA)
         db().execute('BEGIN IMMEDIATE')
         # Existing photos retain their original local consent and provider after upgrading.
         photo_columns={row['name'] for row in db().execute('PRAGMA table_info(food_photos)')}
@@ -161,6 +164,8 @@ def create_app(config=None):
     app.register_blueprint(community)
     from .quantity import quantity
     app.register_blueprint(quantity)
+    from .assistant import assistant
+    app.register_blueprint(assistant)
     start_worker(app)
     from .seed import seed_command, admin_command
     app.cli.add_command(seed_command)

@@ -2,6 +2,12 @@
 
 A working, software-only food rescue and redistribution MVP for **dexterrrrrrrrrrrrrrrrrrrrr**. Donors, NGOs, drivers and administrators coordinate surplus food with transparent screening, matching, capacity-aware routes and accountable delivery handoffs. Hosted NVIDIA Nemotron vision through its free developer API, or explicitly selected local Ollama inference. No IoT, paid maps or hardware.
 
+## Ask ANNAPURNA
+
+A read-only assistant answers from fresh, role-authorized rescue records: pickup status/timestamps, receiving NGO/address, assigned driver/vehicle, last shared position and next responsibilities. Open **Ask ANNAPURNA** or **Ask about this rescue** in a rescue detail. An on-page inbox highlights deadline/screening attention. Answers include checked-at times and source buttons; no chat action allocates, approves or marks delivery.
+
+Local record lookup works without a key. Explicitly opted-in NVIDIA interpretation uses the existing server-side key to classify the question; rescue records stay on the app server, and server code supplies the facts. Missing/failed/cloud-limited interpretation falls back transparently. A separate ASSISTANT_DAILY_LIMIT defaults to 20 cloud attempts/UTC day. No paid fallback is configured. See [assistant setup, privacy and verification limits](docs/ASSISTANT.md). Live chatbot inference and visual browser verification remain to be checked on a configured working machine.
+
 ## Run locally
 
 Python **3.9–3.12**; Python **3.11** recommended. Run from this directory:
@@ -84,7 +90,7 @@ To verify an explicitly seeded running localhost demo across all four roles, run
 ```sh
 python -m pytest -q
 node --check annapurna/static/app.js   # optional: needs Node.js
-node --test tests/nearby-location.test.cjs
+node --test tests/nearby-location.test.cjs tests/assistant-ui.test.cjs
 ```
 
 Tests use isolated temporary SQLite databases. Coverage includes full role handoff, partial/zero receipts, dynamic expiry, blocked overrides, CSRF, authorization, public trace privacy, duplicate/concurrent claims, capacity and dietary/allergen/deadline filters, actual vehicle load, verification, input validation, OR-Tools routing and the fallback. See [verification notes](docs/VERIFICATION.md) for observed browser checks.

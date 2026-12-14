@@ -38,3 +38,7 @@ Dates and audit timestamps use UTC. UI display uses the browser's local timezone
 ## OpenStreetMap services
 
 `POST /api/maps/search` requires a logged-in role, CSRF, `query` (3–180 characters) and `consent: true`. Returns `places: [{label,lat,lng}]` plus attribution; no autocomplete. `GET /api/routes/<driver_id>?roads=1` opts into OSRM matrix/geometry requests; drivers can request only their own route. Road plans add `road_routed`, `geometry`, `road_warning`, `start` and explicit assumptions to the existing route response. Empty/infeasible routes need not contain geometry. Provider failures use an explicitly labeled estimated route when possible. See MAPS.md for privacy, rate limits and caching.
+
+## Read-only assistant
+
+GET /api/assistant/brief and POST /api/assistant/ask require an authenticated account; POST also needs CSRF. Every rescue ID is participant-authorized. The question endpoint accepts a maximum of 500 characters and optional rescue_id, cloud and cloud_consent. Answers expose fixed-schema records/sources, timestamp and engine; there is no model SQL or workflow action. See [ASSISTANT.md](ASSISTANT.md) for limits, payloads and privacy.
