@@ -4,6 +4,7 @@ instance
 __pycache__
 .pytest_cache
 .git
-*.sqlite*
+output
+tmp
 tests
 docs
