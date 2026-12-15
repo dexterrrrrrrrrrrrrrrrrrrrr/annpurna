@@ -143,7 +143,8 @@ def chain_digest(shipment_id,actor_id,action,at,details,previous):
  return hashlib.sha256(json.dumps([shipment_id,actor_id,action,at,details,previous],sort_keys=True,separators=(',',':')).encode()).hexdigest()
 def custody(s,sh,actor,action,details):
  last=s.scalars(select(Custody).where(Custody.shipment_id==sh.id).order_by(Custody.id.desc())).first()
- at=time.time();prev=last.digest if last else '0'*64
+ # Millisecond precision survives PostgreSQL text float round-trips.
+ at=round(time.time(),3);prev=last.digest if last else '0'*64
  s.add(Custody(shipment_id=sh.id,actor_id=actor,action=action,at=at,details=details,previous=prev,digest=chain_digest(sh.id,actor,action,at,details,prev)))
 def notify(s,uid,key,message):
  if not s.scalar(select(Alert).where(Alert.key==key)):s.add(Alert(user_id=uid,key=key,message=message))
