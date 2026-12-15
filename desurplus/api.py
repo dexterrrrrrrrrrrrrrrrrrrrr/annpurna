@@ -562,7 +562,14 @@ class DeliveryQuestion(Input):
 
 @app.post('/api/delivery-assistant')
 def delivery_assistant(d:DeliveryQuestion,u=Depends(current)):
- role(u,'receiver');active(u)
+ role(u,'receiver')
+ if not u.verified:
+  message={
+   'en':'Your receiver account is awaiting administrator verification. An administrator must open People and verify your organization. You can then publish a need; delivery tracking becomes available after food is allocated to you.',
+   'hi':'आपके प्राप्तकर्ता खाते का व्यवस्थापक सत्यापन बाकी है। व्यवस्थापक People में जाकर आपके संगठन को सत्यापित करें। उसके बाद आप ज़रूरत दर्ज कर सकते हैं; भोजन आवंटित होने पर डिलीवरी की जानकारी मिलेगी।',
+   'kn':'ನಿಮ್ಮ ಸ್ವೀಕರಿಸುವ ಖಾತೆಯ ನಿರ್ವಾಹಕರ ಪರಿಶೀಲನೆ ಬಾಕಿಯಿದೆ. ನಿರ್ವಾಹಕರು People ವಿಭಾಗದಲ್ಲಿ ನಿಮ್ಮ ಸಂಸ್ಥೆಯನ್ನು ಪರಿಶೀಲಿಸಬೇಕು. ನಂತರ ಬೇಡಿಕೆ ಸಲ್ಲಿಸಬಹುದು; ಆಹಾರ ಹಂಚಿಕೆಯಾದ ಬಳಿಕ ವಿತರಣೆಯ ಮಾಹಿತಿ ಲಭ್ಯವಾಗುತ್ತದೆ.'
+  }[d.language]
+  return dict(at=time.time(),language=d.language,choices=[],shipment_id=None,location=None,text=message,account_status='pending_verification')
  from .delivery_chat import answer
  with Session() as s:
   result=answer(s,u.id,d.language,d.shipment_id,d.message)
