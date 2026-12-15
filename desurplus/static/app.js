@@ -11,7 +11,7 @@ function pill(t){return `<span class="pill ${/block|cancel|pending|unavailable/.
 function toast(t){$('#toast').textContent=t;$('#toast').style.display='block';setTimeout(()=>$('#toast').style.display='none',7000)}
 async function api(url,data,method='POST'){
  const r=await fetch('/api'+url,{method:data===undefined?'GET':method,headers:data===undefined?{}:{'Content-Type':'application/json','X-CSRF':csrf},body:data===undefined?undefined:JSON.stringify(data)});
- const out=await r.json();if(!r.ok)throw Error(typeof out.detail==='string'?out.detail:JSON.stringify(out.detail));return out;
+ const out=await r.json();if(!r.ok){let error=Error(typeof out.detail==='string'?out.detail:JSON.stringify(out.detail));error.status=r.status;throw error;}return out;
 }
 function connect(){if(socket)socket.close();socket=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/ws`);socket.onmessage=e=>{let incoming=JSON.parse(e.data);if(!user||incoming.user.id!==user.id)return;state=incoming;$('#live')&&( $('#live').textContent='Live · '+new Date().toLocaleTimeString());if(['Overview','Rescues','Routes','Inbox'].includes(page)&&!$('#dialog').open&&!document.activeElement.closest('form'))body()};socket.onclose=()=>{$('#live')&&($('#live').textContent='Disconnected · refresh to reconnect')}}
 async function load(){state=await api('/state');user=state.user;shell()}
