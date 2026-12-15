@@ -1,6 +1,6 @@
-# DeSurplus
+# ANNAPURNA
 
-A new software-only surplus forecasting and redistribution application. This replaces the earlier ANNAPURNA application in the same repository; the prior implementation remains in Git history. No prior database is migrated or overwritten. No cloud AI, billing account, paid map key, SMS service or deployment subscription is used.
+A software-only food rescue application with kitchen forecasting, live analysis, nearby discovery and accountable redistribution. The earlier green ANNAPURNA visual style is restored. Existing workflow data is preserved; the internal Python package and database filename remain `desurplus` for compatibility. No cloud AI, billing account, paid map key, SMS service or deployment subscription is used.
 
 ## Run (Python 3.12, tested)
 
@@ -12,7 +12,7 @@ python -m desurplus.cli seed
 python run.py
 ```
 
-Open http://127.0.0.1:5055. Click a demo role, or sign in with `donor@desurplus.local`, `receiver@desurplus.local`, `driver@desurplus.local` or `admin@desurplus.local`; password `DemoRescue!2026`. Additional accounts: `receiver2` and `driver2` at the same domain/password. The seed refuses a nonempty database. All seeded history, food and organizations are synthetic; times are relative to initialization and genuinely expire. Use a new `DATA_DIR` for another demo rather than deleting operational data.
+Open http://127.0.0.1:5055. Click a demo role, or sign in with `donor@annapurna.local`, `receiver@annapurna.local`, `driver@annapurna.local` or `admin@annapurna.local`; password `DemoRescue!2026`. Additional accounts: `receiver2` and `driver2` at the same domain/password. The seed refuses a nonempty database. All seeded history, food and organizations are synthetic; times are relative to initialization and genuinely expire. Use a new `DATA_DIR` for another demo rather than deleting operational data.
 
 For real empty use, run `python -m desurplus.cli create-admin` instead of seeding. Register donors, receivers and drivers in the UI. An admin must verify receivers/drivers. Configure address, coordinates, capacity, holding equipment, opening status, kitchen closing hour and timezone in Profile.
 
@@ -31,7 +31,13 @@ For real empty use, run `python -m desurplus.cli create-admin` instead of seedin
 
 ## Forecast implementation
 
-Local scikit-learn gradient boosting uses day-of-week, production/footfall, weather/event/holiday inputs and prior-only lag, rolling-seven-day and previous-same-weekday consumption. The target is consumption; surplus is planned meals minus predicted consumption. At least 14 past daily rows are required; at least 42 enable boosting. A chronological 80/20 backtest compares boosting against the weekday baseline. The better held-out method is selected; the empirical 90th-percentile held-out absolute error supplies a planning range, not a calibrated confidence probability or production accuracy guarantee. The latest 730 rows are used; future rows are excluded. Real future pilots are required to evaluate reliability.
+Local scikit-learn gradient boosting uses day-of-week, production/footfall, weather/event/holiday inputs and prior-only lag, rolling-seven-day and previous-same-weekday consumption. The target is consumption; surplus is planned meals minus predicted consumption. At least 14 past daily rows are required; at least 42 enable boosting. A chronological 65% training / 20% selection / 15% untouched test split compares boosting against the weekday baseline using only the selection block. The chosen method is refitted on training plus selection for final test scoring. The final planning model uses all prior history. Selection residuals supply an empirical planning range; final-test MAE, RMSE, WAPE, bias, coverage and per-day comparisons are shown. This is not a production accuracy guarantee. The latest 730 rows are used; future rows are excluded. Real future pilots are required to evaluate reliability.
+
+## Analysis and nearby discovery
+
+Record completed-day actuals directly or import CSV; Analysis reads current kitchen records, trends and saved-forecast versus later-actual errors. No feedback is invented before later actuals exist. Forecasts expose data fingerprints, input ranges and warnings for sparse/stale or unfamiliar inputs.
+
+Nearby network supports browser position, manual coordinates and town search with explicit public-service consent. Select the intended area, then search restaurants or shelters. Common Hunusmaranahalli spelling is normalized to Hunasamaranahalli and disclosed. Results are mapped leads, not enrolled donors or confirmed food. Load the map separately on demand. Legacy demo emails remain accepted with existing databases.
 
 ## Stack and costs
 
@@ -50,9 +56,11 @@ See [policy sources and limits](docs/POLICY.md). The app deliberately does not a
 
 ```sh
 python -m pytest -q tests
+node --test tests/location.test.cjs
 node --check desurplus/static/app.js
+node --check desurplus/static/insights.js
 ```
 
-[Architecture, API and verification](docs/IMPLEMENTATION.md) explain current boundaries. [Deployment](docs/DEPLOYMENT.md) covers Docker/PostGIS, persistence, backups, HTTPS and operating limits. `scripts/browser_smoke.py` is optional: install Playwright separately and provide your existing Chrome executable; it needs no browser download. Run against an isolated, freshly seeded localhost instance only. It changes synthetic demo records.
+[Measured working-status report](docs/VERIFICATION.md) records actual checks and limitations. [Architecture, API and verification](docs/IMPLEMENTATION.md) explain current boundaries. [Deployment](docs/DEPLOYMENT.md) covers Docker/PostGIS, persistence, backups, HTTPS and operating limits. `scripts/browser_smoke.py` is optional: install Playwright separately and provide your existing Chrome executable; it needs no browser download. Run against an isolated, freshly seeded localhost instance only. It changes synthetic demo records.
 
 No public deployment has been purchased/provisioned. PostgreSQL/PostGIS configuration is included but was not executed in the build verification. No SMS/WhatsApp/push service, native turn-by-turn voice navigation, live traffic integration, AI food-photo quantity model or general chatbot is included in this replacement.

@@ -31,7 +31,7 @@ class Historical(Input):
  rain_mm:float=Field(ge=0,le=1000);event_scale:float=Field(ge=0,le=10);holiday:bool=False
  @model_validator(mode='after')
  def check(self):
-  if self.consumed>self.prepared or self.day>=datetime.now(timezone.utc).date():raise ValueError('History must be past daily totals; consumption cannot exceed preparation.')
+  if self.consumed>self.prepared:raise ValueError('History must be past daily totals; consumption cannot exceed preparation.')
   return self
 class PredictInput(Input):
  day:date;planned:int=Field(ge=1,le=100000);footfall:int=Field(ge=0,le=100000)
@@ -179,7 +179,7 @@ async def lifespan(app):
  task.cancel()
  try:await task
  except asyncio.CancelledError:pass
-app=FastAPI(title='DeSurplus',version='2.0.0',lifespan=lifespan,docs_url=None,redoc_url=None)
+app=FastAPI(title='ANNAPURNA',version='2.0.0',lifespan=lifespan,docs_url=None,redoc_url=None)
 app.add_middleware(TrustedHostMiddleware,allowed_hosts=os.getenv('ALLOWED_HOSTS','localhost,127.0.0.1').split(','))
 @app.middleware('http')
 async def limits(req,call_next):
@@ -192,9 +192,9 @@ async def limits(req,call_next):
    parts.append(chunk)
   req._body=b''.join(parts)
  resp=await call_next(req)
- resp.headers['X-Content-Type-Options']='nosniff';resp.headers['Referrer-Policy']='same-origin'
- resp.headers['Cache-Control']='no-store'
- resp.headers['Content-Security-Policy']="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+ resp.headers['X-Content-Type-Options']='nosniff';resp.headers['Referrer-Policy']='strict-origin-when-cross-origin'
+ resp.headers['Cache-Control']='private, max-age=604800' if req.url.path.startswith('/api/map-tiles/') and resp.status_code==200 else 'no-store'
+ resp.headers['Content-Security-Policy']="default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
  return resp
 @app.post('/api/register')
 def register(d:Registration):
@@ -213,7 +213,9 @@ def login(d:Credentials,req:Request,response:Response):
   if not attempt:attempt=Attempt(key=key,at=at,count=0);s.add(attempt)
   if attempt.at<at-600:attempt.at=at;attempt.count=0
   attempt.count+=1
-  u=s.scalar(select(User).where(User.email==d.email.strip().lower()));ok=bool(u and verify(d.password,u.password))
+  u=s.scalar(select(User).where(User.email==d.email.strip().lower()))
+  if not u and d.email.lower().endswith('@annapurna.local'):u=s.scalar(select(User).where(User.email==d.email.strip().lower().replace('@annapurna.local','@desurplus.local')))
+  ok=bool(u and verify(d.password,u.password))
   if ok:
    attempt.count=0;token=secrets.token_urlsafe(32);csrf=secrets.token_urlsafe(32)
    s.execute(delete(Login).where(Login.expires<at));s.add(Login(token=hashlib.sha256(token.encode()).hexdigest(),user_id=u.id,csrf=csrf,expires=at+8*3600))
@@ -258,6 +260,7 @@ def history(rows:list[Historical],u=Depends(current)):
  if not 1<=len(rows)<=730:deny(400,'Import between 1 and 730 daily rows.')
  days=[r.day.isoformat() for r in rows]
  if len(days)!=len(set(days)):deny(400,'Duplicate days in import.')
+ if any(r.day>=datetime.now(ZoneInfo(u.timezone)).date() for r in rows):deny(400,'Only completed past days can be recorded, using your kitchen timezone.')
  with transaction() as s:
   for d in rows:
    old=s.scalar(select(History).where(History.donor_id==u.id,History.day==d.day.isoformat()))
@@ -273,7 +276,7 @@ def export_history(u=Depends(current)):
 @app.post('/api/forecast')
 def forecast(d:PredictInput,u=Depends(current)):
  role(u,'donor')
- if d.day<datetime.now(timezone.utc).date():deny(400,'Forecast today or a future day.')
+ if d.day<datetime.now(ZoneInfo(u.timezone)).date():deny(400,'Forecast today or a future day.')
  with transaction() as s:
   report=predict(list(s.scalars(select(History).where(History.donor_id==u.id))),d.day.isoformat(),d.planned,d.footfall,d.rain_mm,d.event_scale,d.holiday)
   f=Forecast(donor_id=u.id,day=d.day.isoformat(),planned=d.planned,report=report);s.add(f);s.flush()
@@ -431,7 +434,7 @@ async def ws(sock:WebSocket):
    await sock.send_json(payload);await asyncio.sleep(3)
  except (WebSocketDisconnect,RuntimeError):pass
 @app.get('/health')
-def health():return {'status':'ok','product':'DeSurplus'}
+def health():return {'status':'ok','product':'ANNAPURNA'}
 app.mount('/static',StaticFiles(directory=Path(__file__).parent/'static'),name='static')
 @app.get('/')
 def index():return FileResponse(Path(__file__).parent/'static'/'index.html')
@@ -449,3 +452,37 @@ def nearby(lat:float,lng:float,radius_km:float=10,u=Depends(current)):
   origin=type('Point',(),dict(lat=lat,lng=lng))
   found=[dict(id=r.id,name=r.name,address=r.address,lat=r.lat,lng=r.lng,distance_km=round(km(origin,r),2),remaining_daily_capacity=max(0,r.capacity-intake_used(s,r.id)),cold=r.cold,hot=r.hot,immediate=r.immediate) for r in people if km(origin,r)<=radius_km]
   return dict(results=sorted(found,key=lambda r:r['distance_km'])[:100],backend=backend)
+
+@app.get('/api/analysis')
+def analysis(u=Depends(current)):
+ role(u,'donor')
+ from .analysis import kitchen_analysis
+ with Session() as s:return kitchen_analysis(s,u.id)
+
+@app.get('/api/history')
+def history_rows(u=Depends(current)):
+ role(u,'donor')
+ with Session() as s:return dict(rows=[public(h,('donor_id','id')) for h in s.scalars(select(History).where(History.donor_id==u.id).order_by(History.day).limit(730))])
+
+@app.get('/api/places/search')
+def search_place(q:str,consent:bool=False,u=Depends(current)):
+ if not consent:deny(400,'Confirm sending this place search to the public map provider.')
+ if not 2<=len(q.strip())<=150:deny(400,'Enter 2-150 characters. Select a result explicitly.')
+ from .network import geocode,Unavailable
+ try:return geocode(q.strip())
+ except Unavailable as e:deny(503,str(e))
+
+@app.get('/api/places/nearby')
+def nearby_places(lat:float,lng:float,radius_km:float=3,category:Literal['restaurants','shelters']='restaurants',consent:bool=False,u=Depends(current)):
+ if not consent:deny(400,'Confirm sending the chosen coordinates to the public map provider.')
+ if not(-90<=lat<=90 and -180<=lng<=180 and 1<=radius_km<=10):deny(400,'Use valid coordinates and a 1-10 km radius.')
+ from .network import nearby,Unavailable
+ try:return nearby(lat,lng,radius_km,category)
+ except Unavailable as e:deny(503,str(e))
+
+@app.get('/api/map-tiles/{z}/{x}/{y}.png')
+def map_tile(z:int,x:int,y:int,request:Request,consent:bool=False,u=Depends(current)):
+ if not consent:deny(400,'Map tile loading requires explicit consent.')
+ from .network import tile,Unavailable
+ try:return Response(tile(z,x,y,DATA/'map-tiles',str(request.base_url)),media_type='image/png')
+ except Unavailable as e:deny(503,str(e))

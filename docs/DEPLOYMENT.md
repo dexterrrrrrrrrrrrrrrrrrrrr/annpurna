@@ -6,7 +6,7 @@
 
 `python run.py` runs one Uvicorn worker. The persistent-alert scheduler runs every 60 seconds within it; forecast notifications are deduplicated in the database. It does not run while the application is stopped and cannot send an offline push message. A late restart within the three-hour pre-closing window catches up. It does not retroactively confirm food. `python -m desurplus.cli worker-once` runs a manual tick.
 
-SQLite uses BEGIN IMMEDIATE; PostgreSQL uses a shared locked mutex row to serialize allocation, custody and budget-changing transactions across requests. The first release uses simple global serialization rather than high-throughput per-kitchen locks. There is no general schema migration mechanism; back up and add Alembic migrations before changing a real installation's schema. Do not point this application at the prior ANNAPURNA database.
+SQLite uses BEGIN IMMEDIATE; PostgreSQL uses a shared locked mutex row to serialize allocation, custody and budget-changing transactions across requests. The first release uses simple global serialization rather than high-throughput per-kitchen locks. There is no general schema migration mechanism; back up and add Alembic migrations before changing a real installation's schema. Keep using this replacement application’s existing database; the older Flask ANNAPURNA schema is incompatible. Public branding does not require a database rename.
 
 ## Docker and PostGIS
 
@@ -29,3 +29,5 @@ Public weather is optional and restricted to Open-Meteo's non-commercial free te
 Before public operation: configure central reverse-proxy abuse limits, HTTPS, session/evidence retention and deletion procedures, backups, and real-world handling responsibilities. The app includes password hashing, HttpOnly/SameSite cookies, per-account/IP login-attempt throttling, CSRF, restrictive CSP, input/body limits, authorization and private evidence access. It has no password recovery or external email verification. Local evidence files and application custody chains are not immutable archival storage. Automatic reassignment only applies before pickup and only when the bounded re-solve proves a feasible improvement. Failed onboard plans need human intervention.
 
 For low storage use, create the virtual environment under a temporary path and install with `pip --no-cache-dir`. Keep it while the app runs; remove only that environment when finished. Preserve your real database/evidence. The build's test environment is removed after verification; setup is reproducible from requirements.
+
+Map discovery and tiles require explicit consent. See IMPLEMENTATION for cache limits and public service usage. Local ML needs no API key. No paid fallback is configured.

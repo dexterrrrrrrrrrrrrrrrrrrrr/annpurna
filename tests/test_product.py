@@ -15,7 +15,7 @@ from desurplus.optimize import fleet
 def clients():
  Base.metadata.drop_all(engine);seed();clients={}
  for role in ['donor','receiver','receiver2','driver','driver2','admin']:
-  c=TestClient(app);r=c.post('/api/login',json=dict(email=role+'@desurplus.local',password='DemoRescue!2026'));assert r.status_code==200,r.text
+  c=TestClient(app);r=c.post('/api/login',json=dict(email=role+'@annapurna.local',password='DemoRescue!2026'));assert r.status_code==200,r.text
   c.headers['X-CSRF']=r.json()['csrf'];clients[role]=c
  yield clients
  for c in clients.values():c.close()

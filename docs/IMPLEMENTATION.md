@@ -29,10 +29,21 @@ The background task checks kitchen timezones/closing hours and near-expiry shipm
 
 UTC epoch seconds are used for workflow timestamps; the client converts local datetime input. Sessions expire after eight hours and are stored by token digest. Business mutation requests require `X-CSRF` from login/session. Private contacts, QR secrets and unrelated stops are excluded from shared state. All input schemas reject extra keys and nonfinite numbers. Body limit is 3.5 MB; photos are limited to 2 MB and 12 megapixels, re-encoded without original metadata. Credentials are scrypt-hashed; session cookies are HttpOnly/SameSite Strict and optionally Secure behind HTTPS.
 
-## Verified 15 December 2026
+## Prediction, analysis and discovery update
 
-**16 backend integration/algorithm tests passed** on Python 3.12 with real SQLite, scikit-learn and OR-Tools. Coverage includes a 200-meal batch split between two 100-meal receivers, two-vehicle planning, QR permissions, pickup/dropoff photos and stage checks, partial receipt, accepted impact and audit hashes; CSRF/logout/admin-registration denial; sequential and concurrent reservation protection; closed/storage/allergen filters; expiry blocking; dropped pairs versus onboard failure; scoped records/stops/private evidence; chronological forecasting and exclusion of future rows; history replacement/validation; scheduler deduplication; QR replay denial; same-origin scoped WebSockets; bounded automatic closer reassignment; extreme ambient/chilled cases; wrong token, oversized requests and disabled-by-default external weather. JavaScript syntax validation passed.
+Forecast v3 uses independent chronological training, selection and final-test blocks. See README and VERIFICATION for measured results; model selection never uses final-test targets. Row features use prior consumption only. Metrics evaluate daily one-step forecasts with prior actual history, not an untested long-range multi-day rollout.
 
-**Installed Chrome, isolated headless browser:** donor sign-in, real local forecast, draft persistence across a live WebSocket tick, admin physical-review submission, actual 200-meal split allocation, real OR-Tools fleet results, custody dialog, desktop screenshots and 390px mobile layout without horizontal overflow. Screenshots were inspected. No existing Chrome profile, external account, API key or billing service was used. The optional browser script changes synthetic local records and must target a fresh seeded demo. Script prerequisite: `pip install playwright==1.52.0` plus `CHROME_EXECUTABLE=/path/to/existing/chrome`; no browser download is necessary.
+`analysis.py` reads donor-scoped live totals and trends. For feedback, the earliest saved forecast per date matching actual preparation quantity is compared with later actuals. It does not select the best prediction retrospectively.
 
-**Not verified:** real kitchen forecast accuracy, live camera/geolocation hardware permissions, real field handoffs, live weather/OSRM availability, PostGIS/Docker deployment, traffic prediction, legal compliance or food safety. The donation/photo evidence in tests is synthetic, not a real food donation. No public app hosting was provisioned. No claim of native mobile apps, WhatsApp delivery, automatic traffic ingestion, immutable external storage or a calibrated food shelf-life model is made.
+`network.py` uses fixed Nominatim and regional Overpass URLs, serialized public queries, bounded response size and a 100-entry cache. Primary and fallback Overpass failures produce an explicit unavailable response. Place results are unverified leads. India town search is currently the supported geocoder scope.
+
+Additional authenticated endpoints:
+- GET `/api/history`, POST `/api/history`: donor completed daily actuals, validated in kitchen timezone.
+- GET `/api/analysis`: donor totals, daily trends, weekday means and matched forecast feedback.
+- GET `/api/places/search?q=&consent=true`: explicit area choices, cached disclosure.
+- GET `/api/places/nearby?lat=&lng=&radius_km=&category=&consent=true`: restaurants or shelters within 1–10 km.
+- GET `/api/map-tiles/{z}/{x}/{y}.png?consent=true`: fixed-host OSM PNG relay. Seven-day local/browser caching, maximum 128 tiles (16 MB), maximum 60 uncached requests per minute, no bulk prefetch. Cache saturation is explicit; external place links remain usable. Tile requests identify this project and forward the app base URL as Referer. Public services have no SLA; use an appropriate provider or self-host for deployment scale. [OSM tile policy](https://operations.osmfoundation.org/policies/tiles/).
+
+## Observed verification
+
+See [VERIFICATION.md](VERIFICATION.md) for the 15 December 2026 run, exact synthetic-data metrics, observed network checks and boundaries. Current tests cover real SQLite, scikit-learn, OR-Tools, authorization, custody, history, forecast scoring, profile updates, map consent/caching/failures and controlled GPS callbacks. Chrome tests use an isolated profile and synthetic records, not the user's browser account.
