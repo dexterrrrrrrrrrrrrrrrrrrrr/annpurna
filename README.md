@@ -12,9 +12,17 @@ python -m desurplus.cli seed
 python run.py
 ```
 
-Open http://127.0.0.1:5055. Click a demo role, or sign in with `donor@annapurna.local`, `receiver@annapurna.local`, `driver@annapurna.local` or `admin@annapurna.local`; password `DemoRescue!2026`. Additional accounts: `receiver2` and `driver2` at the same domain/password. The seed refuses a nonempty database. All seeded history, food and organizations are synthetic; times are relative to initialization and genuinely expire. Use a new `DATA_DIR` for another demo rather than deleting operational data.
+Open http://127.0.0.1:5055. For an explicitly seeded local instance, sign in with `donor@annapurna.local`, `receiver@annapurna.local`, `driver@annapurna.local` or `admin@annapurna.local`; password `DemoRescue!2026`. Additional accounts: `receiver2` and `driver2` at the same domain/password. The seed refuses a nonempty database. All seeded history, food and organizations are synthetic; times are relative to initialization and genuinely expire. Use a new `DATA_DIR` for another demo rather than deleting operational data.
 
 For real empty use, run `python -m desurplus.cli create-admin` instead of seeding. Register donors, receivers and drivers in the UI. An admin must verify receivers/drivers. Configure address, coordinates, capacity, holding equipment, opening status, kitchen closing hour and timezone in Profile.
+
+## Kitchen assistant: chat to CSV
+
+Sign in as a donor and open **Kitchen assistant**. Send daily actuals in English or Hinglish, in one message or one field at a time. Example: `yesterday prepared 250, consumed 210, footfall 220, no rain, normal day, holiday no`. The assistant asks for missing fields, accepts corrections such as `consumed 205`, and shows all seven fields for review. It uses local guided parsing, not a cloud LLM or unrestricted natural-language reasoning. Numeric values and explicit labels work best; unsupported or ambiguous answers prompt clarification.
+
+Click **Save record & CSV** to confirm. It saves donor-scoped history, atomically writes the private CSV under `DATA_DIR/exports/kitchen-<user-id>.csv`, and makes those actuals available to forecasting and analysis. Download your complete history in the same import-ready format. Drafts survive refresh/sign-out and are account-scoped; starting another record discards only the current conversation. Replacing an existing day requires explicit confirmation. A stale tab cannot overwrite a newer chat revision. On disk-write failure, saved history is retained and a clear retryable CSV warning appears; downloading regenerates the export from committed data.
+
+[Presentation CSV](examples/kitchen-history.csv) contains 90 **generated illustrative** daily records, ready to import; [presentation steps](examples/README.md) explain the workflow and provenance. Do not treat these as actual kitchen observations. They are not imported automatically or mixed into operational records. The normal login uses account credentials, with no quick-role presentation controls. The signup and existing role permissions remain functional.
 
 ## Complete workflow
 
@@ -59,8 +67,11 @@ python -m pytest -q tests
 node --test tests/location.test.cjs
 node --check desurplus/static/app.js
 node --check desurplus/static/insights.js
+node --check desurplus/static/intake.js
 ```
 
 [Measured working-status report](docs/VERIFICATION.md) records actual checks and limitations. [Architecture, API and verification](docs/IMPLEMENTATION.md) explain current boundaries. [Deployment](docs/DEPLOYMENT.md) covers Docker/PostGIS, persistence, backups, HTTPS and operating limits. `scripts/browser_smoke.py` is optional: install Playwright separately and provide your existing Chrome executable; it needs no browser download. Run against an isolated, freshly seeded localhost instance only. It changes synthetic demo records.
 
-No public deployment has been purchased/provisioned. PostgreSQL/PostGIS configuration is included but was not executed in the build verification. No SMS/WhatsApp/push service, native turn-by-turn voice navigation, live traffic integration, AI food-photo quantity model or general chatbot is included in this replacement.
+No public deployment has been purchased/provisioned. PostgreSQL/PostGIS configuration is included but was not executed in the build verification. No SMS/WhatsApp/push service, native turn-by-turn voice navigation, live traffic integration, AI food-photo quantity model or general-purpose chatbot is included in this replacement.
+
+The new chat browser check is `scripts/verify_intake_ui.py` using the same optional Playwright/existing Chrome setup and an isolated freshly seeded localhost instance. It registers its own test donor, then exercises confirmation, CSV, persistence, correction, replacement, ML and mobile layout. No deployment was performed.

@@ -47,3 +47,16 @@ Additional authenticated endpoints:
 ## Observed verification
 
 See [VERIFICATION.md](VERIFICATION.md) for the 15 December 2026 run, exact synthetic-data metrics, observed network checks and boundaries. Current tests cover real SQLite, scikit-learn, OR-Tools, authorization, custody, history, forecast scoring, profile updates, map consent/caching/failures and controlled GPS callbacks. Chrome tests use an isolated profile and synthetic records, not the user's browser account.
+
+## Donor conversational intake
+
+`IntakeConversation` is a new additive table keyed by donor ID. Startup creates the missing table without rewriting existing tables or operational history. Its JSON draft and last 80 messages persist with an optimistic revision number; normal serialized transactions protect concurrent updates. No cloud LLM, speech service or API key is involved. Explicit labels, numeric single-field answers, supported relative/absolute dates, English/Hinglish aliases and limited Hindi script are parsed locally. This is a guided data assistant, not general language understanding. Unclear units, approximate ranges, conflicting values, invalid dates and impossible totals are not silently filled. No default rain/event/holiday values are invented.
+
+Authenticated donor-only endpoints:
+- GET `/api/intake`: current draft, bounded transcript, revision, missing field and existing-day flag.
+- POST `/api/intake/messages`: `{revision, message}`; validation replies retain the previous valid draft.
+- POST `/api/intake/reset`: `{revision}`; clears the conversation, retaining saved history.
+- POST `/api/intake/save`: `{revision, replace_existing:false}`; requires all seven valid fields and a completed date in kitchen timezone. Existing daily records require explicit `replace_existing:true`.
+- GET `/api/history.csv`: regenerates and downloads only the signed-in donor's committed history. CSV imports and confirmed chat saves also update the private disk copy. Atomic replacement and a process lock prevent partial files; one API worker remains the supported runtime. The database is the source of truth, CSV a reproducible materialized export. The directory is not exposed through static hosting. Files are created private (0600), folder 0700.
+
+History and CSV are separate persistence mechanisms; a disk failure after a committed history transaction returns `csv_ready:false` plus a warning rather than pretending that the file was written. Retry download rebuilds it without duplicate entry. Include `exports/` with backups if retaining CSV copies, or regenerate them from the database. `IntakeConversation` messages are included in database backups; clear the conversation using Start another record when no longer required. Current application has no account deletion workflow; deployment retention policy remains required.

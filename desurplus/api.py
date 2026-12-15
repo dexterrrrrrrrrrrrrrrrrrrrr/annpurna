@@ -53,6 +53,9 @@ class Handoff(Input):
  token:str=Field(min_length=20,max_length=300);temperature:float=Field(ge=-30,le=120);inspection:str=Field(min_length=10,max_length=1000);photo:str=Field(max_length=3000000)
 class Receipt(Input):accepted:int=Field(ge=0,le=10000);inspection:str=Field(min_length=10,max_length=1000)
 class Reason(Input):reason:str=Field(min_length=10,max_length=1000)
+class IntakeRevision(Input):revision:int=Field(ge=0)
+class IntakeMessage(IntakeRevision):message:str=Field(min_length=1,max_length=800)
+class IntakeSave(IntakeRevision):replace_existing:bool=False
 
 def password(raw,salt=None):
  salt=salt or secrets.token_hex(16)
@@ -266,13 +269,69 @@ def history(rows:list[Historical],u=Depends(current)):
    old=s.scalar(select(History).where(History.donor_id==u.id,History.day==d.day.isoformat()))
    if old:s.delete(old)
    s.add(History(donor_id=u.id,**{**d.model_dump(),'day':d.day.isoformat()}))
- return {'imported':len(rows),'notice':'Use one daily aggregate per kitchen; duplicates replace that day.'}
+ return {'imported':len(rows),'notice':'Use one daily aggregate per kitchen; duplicates replace that day.',**csv_status(u.id)}
 @app.get('/api/history.csv')
 def export_history(u=Depends(current)):
- role(u,'donor');out=io.StringIO();w=csv.writer(out);w.writerow(['day','prepared','consumed','footfall','rain_mm','event_scale','holiday'])
- with Session() as s:
-  for h in s.scalars(select(History).where(History.donor_id==u.id).order_by(History.day)):w.writerow([h.day,h.prepared,h.consumed,h.footfall,h.rain_mm,h.event_scale,int(h.holiday)])
- return Response(out.getvalue(),media_type='text/csv',headers={'Content-Disposition':'attachment; filename=kitchen-history.csv'})
+ role(u,'donor')
+ from .intake import sync_csv
+ try:content=sync_csv(u.id)
+ except OSError:deny(503,'Kitchen history is retained, but CSV storage is unavailable. Retry after checking disk space.')
+ return Response(content,media_type='text/csv',headers={'Content-Disposition':'attachment; filename=kitchen-history.csv'})
+
+def csv_status(uid):
+ from .intake import sync_csv
+ try:sync_csv(uid);return dict(csv_ready=True)
+ except OSError:return dict(csv_ready=False,csv_warning='Record saved to history, but CSV could not be written. Check disk space, then retry Download CSV; no re-entry is needed.')
+
+def intake_state(s,u):
+ from .intake import WELCOME,next_field
+ c=s.get(IntakeConversation,u.id);draft=c.draft if c else {};existing=s.scalar(select(History).where(History.donor_id==u.id,History.day==draft.get('day')))
+ return dict(draft=draft,messages=c.messages if c and c.messages else [dict(role='assistant',text=WELCOME)],revision=c.revision if c else 0,next_field=next_field(draft),complete=next_field(draft) is None,existing_day=existing is not None,timezone=u.timezone)
+def intake_locked(s,u,revision):
+ c=s.get(IntakeConversation,u.id)
+ if not c:c=IntakeConversation(donor_id=u.id,draft={},messages=[],revision=0);s.add(c)
+ if c.revision!=revision:deny(409,'This conversation changed in another tab. Refresh the conversation before continuing.')
+ return c
+def intake_append(c,entries):
+ from .intake import WELCOME
+ c.messages=((c.messages or [dict(role='assistant',text=WELCOME)])+entries)[-80:];c.revision+=1;c.updated=time.time()
+@app.get('/api/intake')
+def get_intake(u=Depends(current)):
+ role(u,'donor')
+ with Session() as s:return intake_state(s,u)
+@app.post('/api/intake/messages')
+def intake_message(d:IntakeMessage,u=Depends(current)):
+ role(u,'donor')
+ from .intake import parse,reply
+ if not d.message.strip():deny(400,'Please type a message.')
+ with transaction() as s:
+  c=intake_locked(s,u,d.revision);updates,errors=parse(d.message,c.draft,datetime.now(ZoneInfo(u.timezone)).date());c.draft={**c.draft,**updates}
+  intake_append(c,[dict(role='user',text=d.message.strip()),dict(role='assistant',text=reply(c.draft,updates,errors))]);s.flush();result=intake_state(s,u)
+ return {**result,'validation_errors':errors}
+@app.post('/api/intake/reset')
+def reset_intake(d:IntakeRevision,u=Depends(current)):
+ role(u,'donor')
+ from .intake import WELCOME
+ with transaction() as s:
+  c=intake_locked(s,u,d.revision);c.draft={};c.messages=[dict(role='assistant',text=WELCOME)];c.revision+=1;c.updated=time.time();s.flush();return intake_state(s,u)
+@app.post('/api/intake/save')
+def save_intake(d:IntakeSave,u=Depends(current)):
+ role(u,'donor')
+ from .intake import next_field,QUESTIONS
+ with transaction() as s:
+  c=intake_locked(s,u,d.revision)
+  if next_field(c.draft) is not None:deny(400,'Complete all seven fields before saving.')
+  row=Historical.model_validate(c.draft)
+  if row.day>=datetime.now(ZoneInfo(u.timezone)).date():deny(400,'Only completed past days can be saved.')
+  old=s.scalar(select(History).where(History.donor_id==u.id,History.day==row.day.isoformat()))
+  if old and not d.replace_existing:deny(409,'A record already exists for this date. Explicitly confirm replacement, or correct the date in chat.')
+  values={**row.model_dump(),'day':row.day.isoformat()}
+  if old:
+   for k,v in values.items():setattr(old,k,v)
+   old.synthetic=False
+  else:s.add(History(donor_id=u.id,**values))
+  c.draft={};intake_append(c,[dict(role='assistant',text=f"Saved kitchen actuals for {row.day.isoformat()}. These values are now available to forecasting and analysis. "+QUESTIONS['day'])]);s.flush();result=intake_state(s,u)
+ return {**result,'saved':values,**csv_status(u.id)}
 @app.post('/api/forecast')
 def forecast(d:PredictInput,u=Depends(current)):
  role(u,'donor')

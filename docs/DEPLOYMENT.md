@@ -31,3 +31,5 @@ Before public operation: configure central reverse-proxy abuse limits, HTTPS, se
 For low storage use, create the virtual environment under a temporary path and install with `pip --no-cache-dir`. Keep it while the app runs; remove only that environment when finished. Preserve your real database/evidence. The build's test environment is removed after verification; setup is reproducible from requirements.
 
 Map discovery and tiles require explicit consent. See IMPLEMENTATION for cache limits and public service usage. Local ML needs no API key. No paid fallback is configured.
+
+Conversational drafts reside in the new additive `intake_conversations` table. Private CSV snapshots reside in DATA_DIR/exports and are reproducible from history. Existing schemas are preserved; startup only creates this new table. Continue using one worker. No public deployment or paid provider was configured for this update.

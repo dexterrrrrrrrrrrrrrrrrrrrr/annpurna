@@ -4,7 +4,7 @@ Verified locally on 15 December 2026. These are executed checks, not projected r
 
 | Area | Observed result | Evidence / boundary |
 | --- | --- | --- |
-| Backend, algorithms and access controls | PASS: 28 tests | SQLite, actual sklearn and OR-Tools; split allocation, fleet, custody, receipt, expiry, concurrency, profile, forecasting, maps and permissions. |
+| Backend, algorithms and access controls | PASS: 51 tests | SQLite, actual sklearn and OR-Tools; split allocation, fleet, custody, receipt, expiry, concurrency, profile, forecasting, maps and permissions. |
 | Location and CSV input logic | PASS: 9 Node tests | Success, denied/unavailable/timeout/invalid coordinates, independent deadline and strict CSV validation. |
 | Installed Chrome workflow | PASS: 16 checks, zero page JavaScript errors | Actual CSV upload, two model runs, analysis, live discovery, map images, admin split/routes, dialog, People/Inbox/Profile, mobile layout and WebSocket draft persistence. |
 | Public geocoder and nearby search | PASS during live checks | Hunusmaranahalli -> disclosed Hunasamaranahalli query. Explicit selection; 24 mapped restaurant results returned. Includes Cafe Coffee Day, Maa Bhagwati Hotel and Adyar Ananda Bhavan. These are map leads, not confirmed partners. |
@@ -13,6 +13,14 @@ Verified locally on 15 December 2026. These are executed checks, not projected r
 | Physical device GPS / camera / field deliveries | NOT VERIFIED | Browser position was supplied by the test framework; denial was a controlled callback. Test photos and handoffs are synthetic. |
 | PostgreSQL/PostGIS, Docker and public deployment | NOT RUN | Configuration is supplied; local verification used SQLite. |
 | Real kitchen forecast accuracy | NOT ESTABLISHED | Requires timestamped predictions followed by independently collected actual consumption. |
+
+## Chat intake and UI update - executed checks
+
+Added 23 intake tests to the previous 28 backend checks; the full suite passes **51 tests**. The 9 Node location/CSV checks still pass. The new installed-Chrome script passes **12 checks**, with zero page JavaScript errors: ordinary registration/login, food artwork and journey navigation, guided entry and multi-field parsing, validation, correction, draft persistence through reload, confirmation to a real downloaded CSV, explicit duplicate-day replacement, 90-row presentation CSV import, real ML response, analysis, HTML escaping and 390px layout.
+
+The generated presentation file plus one chat row produced 91 history records. With planned meals fixed at 280, changing footfall 140 to 210 changed predicted surplus 99 to 83. Final-test MAE on this separate generated dataset was 6.703 meals over 14 test days. This is workflow evidence on illustrative data, not field accuracy. The prior controlled experiment below is a different dataset and should not be combined with these metrics.
+
+The login now uses ordinary account credentials; quick-role controls and presentation copy were removed. Data provenance is retained in documentation and synthetic-history disclosures. Food emoji artwork, styled Forecast/Allocate/Deliver cards, and a donor chat entry point were visually inspected on desktop and mobile. Local APIs and CSV persistence operate on actual entered records; deployment was not performed.
 
 ## Measured prediction experiment
 

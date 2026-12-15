@@ -46,6 +46,13 @@ class History(Base):
  prepared:Mapped[int];consumed:Mapped[int];footfall:Mapped[int]
  rain_mm:Mapped[float];event_scale:Mapped[float];holiday:Mapped[bool]
  synthetic:Mapped[bool]=mapped_column(default=False)
+class IntakeConversation(Base):
+ __tablename__='intake_conversations'
+ donor_id:Mapped[int]=mapped_column(ForeignKey('users.id'),primary_key=True)
+ draft:Mapped[dict]=mapped_column(JSON,default=dict)
+ messages:Mapped[list]=mapped_column(JSON,default=list)
+ revision:Mapped[int]=mapped_column(default=0)
+ updated:Mapped[float]=mapped_column(default=time.time)
 class Forecast(Base):
  __tablename__='forecasts'
  id:Mapped[int]=mapped_column(primary_key=True)

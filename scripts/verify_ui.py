@@ -13,7 +13,7 @@ with sync_playwright() as pw:
  ctx=browser.new_context(viewport={'width':1440,'height':1000},permissions=['geolocation'],geolocation={'latitude':13.1440103,'longitude':77.6191241,'accuracy':15})
  p=ctx.new_page();p.on('pageerror',lambda e:errors.append(str(e)));p.goto(BASE)
  assert 'ANNAPURNA' in p.title();assert 'DeSurplus' not in p.locator('body').inner_text();mark('ANNAPURNA branding and login')
- p.get_by_role('button',name='Donor',exact=True).click();p.get_by_role('heading',name='Every meal matters. Every connection counts.').wait_for();p.screenshot(path=str(OUT/'annapurna-overview.png'),full_page=True)
+ p.locator('#auth [name=email]').fill('donor@annapurna.local');p.locator('#auth [name=password]').fill('DemoRescue!2026');p.get_by_role('button',name='Sign in',exact=True).click();p.get_by_role('heading',name='Every meal matters. Every connection counts.').wait_for();p.screenshot(path=str(OUT/'annapurna-overview.png'),full_page=True)
  p.get_by_role('button',name='Forecast',exact=True).click()
  # Controlled historical observations, freshly entered through the actual CSV UI.
  rng=random.Random(925);buf=io.StringIO();writer=csv.writer(buf);writer.writerow(['day','prepared','consumed','footfall','rain_mm','event_scale','holiday'])
@@ -45,7 +45,7 @@ with sync_playwright() as pw:
  else:raise AssertionError('Map tile images did not all load')
  p.wait_for_timeout(300);p.screenshot(path=str(OUT/'annapurna-nearby.png'),full_page=True);mark('Leaflet map and actual tile images load after explicit consent')
  # Cover existing business actions on the fresh demo.
- p.get_by_role('button',name='Sign out',exact=True).first.click();p.get_by_role('button',name='Admin',exact=True).click();p.get_by_role('button',name='Food batches',exact=True).wait_for();p.get_by_role('button',name='Food batches',exact=True).click()
+ p.get_by_role('button',name='Sign out',exact=True).first.click();p.locator('#auth [name=email]').fill('admin@annapurna.local');p.locator('#auth [name=password]').fill('DemoRescue!2026');p.get_by_role('button',name='Sign in',exact=True).click();p.get_by_role('button',name='Food batches',exact=True).wait_for();p.get_by_role('button',name='Food batches',exact=True).click()
  p.on('dialog',lambda d:d.accept('Physical review of the synthetic test batch completed.') if d.type=='prompt' else d.accept());p.get_by_role('button',name='Record inspection',exact=True).click();p.get_by_text('approved',exact=True).wait_for()
  p.get_by_role('button',name='Rescues',exact=True).click();p.get_by_role('button',name='Allocate confirmed surplus',exact=True).click();p.get_by_role('button',name='Open rescue').first.wait_for();assert p.get_by_role('button',name='Open rescue').count()==2
  p.get_by_role('button',name='Routes',exact=True).click();p.get_by_role('button',name='Optimize fleet',exact=True).click();p.get_by_text('Plan available',exact=True).wait_for();mark('Admin review, 200-meal split and real fleet optimization')
