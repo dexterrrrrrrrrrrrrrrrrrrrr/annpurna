@@ -575,3 +575,13 @@ def delivery_assistant(d:DeliveryQuestion,u=Depends(current)):
   result=answer(s,u.id,d.language,d.shipment_id,d.message)
   if result is None:deny(404,'Delivery not found.')
   return result
+
+@app.get('/sw.js')
+def service_worker():
+ return FileResponse(Path(__file__).parent/'static'/'sw.js',media_type='application/javascript',headers={'Service-Worker-Allowed':'/'})
+
+@app.get('/app-icon-{size}.png')
+def app_icon(size:int):
+ if size not in (180,192,512):deny(404,'Icon not found.')
+ from .pwa import icon
+ return Response(icon(size),media_type='image/png')
