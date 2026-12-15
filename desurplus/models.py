@@ -1,6 +1,6 @@
 import os, time, hashlib, json
 from contextlib import contextmanager
-from sqlalchemy import create_engine, String, Integer, Float, Boolean, JSON, Text, ForeignKey, event, select
+from sqlalchemy import LargeBinary, create_engine, String, Integer, Float, Boolean, JSON, Text, ForeignKey, event, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 from pathlib import Path
 DATA=Path(os.getenv('DATA_DIR','instance')).resolve();DATA.mkdir(parents=True,exist_ok=True)
@@ -12,6 +12,10 @@ if URL.startswith('sqlite'):
   connection.execute('PRAGMA foreign_keys=ON');connection.execute('PRAGMA journal_mode=WAL')
 Session=sessionmaker(engine,expire_on_commit=False)
 class Base(DeclarativeBase):pass
+class Evidence(Base):
+ __tablename__="evidence"
+ name:Mapped[str]=mapped_column(String(68),primary_key=True)
+ data:Mapped[bytes]=mapped_column(LargeBinary)
 class User(Base):
  __tablename__='users'
  id:Mapped[int]=mapped_column(primary_key=True)
