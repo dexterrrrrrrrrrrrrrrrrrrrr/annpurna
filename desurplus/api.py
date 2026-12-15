@@ -554,3 +554,17 @@ def map_tile(z:int,x:int,y:int,request:Request,consent:bool=False,u=Depends(curr
  from .network import tile,Unavailable
  try:return Response(tile(z,x,y,DATA/'map-tiles',str(request.base_url)),media_type='image/png')
  except Unavailable as e:deny(503,str(e))
+
+class DeliveryQuestion(Input):
+ language:Literal['en','hi','kn']='en'
+ shipment_id:int|None=Field(default=None,ge=1)
+ message:str=Field(default='status',min_length=1,max_length=500)
+
+@app.post('/api/delivery-assistant')
+def delivery_assistant(d:DeliveryQuestion,u=Depends(current)):
+ role(u,'receiver');active(u)
+ from .delivery_chat import answer
+ with Session() as s:
+  result=answer(s,u.id,d.language,d.shipment_id,d.message)
+  if result is None:deny(404,'Delivery not found.')
+  return result
