@@ -108,6 +108,10 @@ def test_worker_closing_alert_is_persistent_deduplicated(clients):
 def test_actual_load_token_replay_and_private_evidence(clients):
  a,p=setup_flow(clients);sh=clients['admin'].get('/api/state').json()['shipments'][0];handoff(clients,sh,'pickup')
  with Session() as s:photo=s.scalars(select(Custody).where(Custody.action=='pickup')).first().details['photo']
+ with Session() as s:assert s.get(Evidence,photo).data.startswith(b'\xff\xd8')
+ assert not (DATA/'evidence'/photo).exists()
+ response=clients['donor'].get('/api/evidence/'+photo)
+ assert response.status_code==200 and response.headers['content-type']=='image/jpeg'
  outsider='receiver2' if sh['receiver_id']==2 else 'receiver';assert clients[outsider].get('/api/evidence/'+photo).status_code==403
  driver='driver' if sh['driver_id']==4 else 'driver2'
  code=clients['donor'].get(f"/api/shipments/{sh['id']}/handoff-code/pickup").json()['token']
