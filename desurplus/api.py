@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse,StreamingResponse,JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel,Field,ConfigDict,model_validator
-from sqlalchemy import select,delete
+from sqlalchemy import select,delete,func,text
 from PIL import Image,UnidentifiedImageError
 import qrcode
 from .models import *
@@ -400,7 +400,7 @@ def location(d:Position,u=Depends(current)):
   p.lat=d.lat;p.lng=d.lng;p.location_at=time.time();s.flush();report=apply_plan(s,False)
  return dict(ok=True,plan=report)
 
-def save_photo(raw):
+def save_photo(raw,s):
  try:
   if raw.startswith('data:'):raw=raw.split(',',1)[1]
   data=base64.b64decode(raw,validate=True)
@@ -409,7 +409,12 @@ def save_photo(raw):
   with Image.open(io.BytesIO(data)) as im:
    if im.width*im.height>12000000:raise ValueError()
    im.load();im.thumbnail((1600,1600));out=io.BytesIO();im.convert('RGB').save(out,'JPEG',quality=82)
-  data=out.getvalue();name=hashlib.sha256(data).hexdigest()+'.jpg';folder=DATA/'evidence';folder.mkdir(exist_ok=True);(folder/name).write_bytes(data);return name
+  data=out.getvalue();name=hashlib.sha256(data).hexdigest()+'.jpg'
+  if not s.get(Evidence,name):
+   used=s.scalar(select(func.coalesce(func.sum(func.length(Evidence.data)),0)))
+   if used+len(data)>64*1024*1024:raise ValueError('Evidence storage limit reached; contact administrator.')
+   s.add(Evidence(name=name,data=data))
+  return name
  except Exception:deny(400,'Upload a valid food inspection photo, at most 2 MB and 12 megapixels.')
 @app.get('/api/shipments/{sid}/qr/{kind}')
 def qr(sid:int,kind:Literal['pickup','dropoff'],u=Depends(current)):
@@ -440,7 +445,7 @@ def handoff(sid:int,action:Literal['pickup','dropoff'],d:Handoff,u=Depends(curre
    onboard=sum(x.meals for x in s.scalars(select(Shipment).where(Shipment.driver_id==u.id,Shipment.status=='picked_up')))
    if onboard+sh.meals>u.capacity:deny(409,'Actual onboard vehicle capacity exceeded.')
   if (b.storage=='hot' and d.temperature<60) or (b.storage=='chilled' and d.temperature>5):deny(409,'Declared handoff temperature fails screening. Report/cancel; do not continue positive handoff.')
-  photo=save_photo(d.photo);sh.status='picked_up' if action=='pickup' else 'delivered'
+  photo=save_photo(d.photo,s);sh.status='picked_up' if action=='pickup' else 'delivered'
   custody(s,sh,u.id,action,dict(inspection=d.inspection,temperature=d.temperature,photo=photo,screening=screening(b)));s.flush();apply_plan(s)
  return {'ok':True}
 @app.post('/api/shipments/{sid}/receipt')
@@ -475,6 +480,8 @@ def evidence(name:str,u=Depends(current)):
  with Session() as s:
   matches=list(s.scalars(select(Custody)))
   if not any(e.details.get('photo')==name and visible(u,s.get(Shipment,e.shipment_id)) for e in matches):deny(403,'Evidence unavailable to this account.')
+  stored=s.get(Evidence,name)
+  if stored:return Response(content=stored.data,media_type='image/jpeg',headers={'Cache-Control':'private, no-store'})
  path=DATA/'evidence'/name
  if not path.is_file():deny(404,'Evidence missing.')
  return FileResponse(path)
@@ -493,7 +500,9 @@ async def ws(sock:WebSocket):
    await sock.send_json(payload);await asyncio.sleep(3)
  except (WebSocketDisconnect,RuntimeError):pass
 @app.get('/health')
-def health():return {'status':'ok','product':'ANNAPURNA'}
+def health():
+ with Session() as s:s.execute(text('SELECT 1'))
+ return {'status':'ok','product':'ANNAPURNA'}
 app.mount('/static',StaticFiles(directory=Path(__file__).parent/'static'),name='static')
 @app.get('/')
 def index():return FileResponse(Path(__file__).parent/'static'/'index.html')
