@@ -24,7 +24,14 @@ async function deliveryAsk(message){
   if(data.location){let loc=data.location;let a=document.createElement('a');a.textContent=t.map+' ↗';a.href=`https://www.openstreetmap.org/?mlat=${loc.lat}&mlon=${loc.lng}#map=16/${loc.lat}/${loc.lng}`;a.target='_blank';a.rel='noreferrer';reply.append(document.createElement('br'),a,document.createElement('br'),new Date(loc.at*1000).toLocaleString(deliveryLanguage==='kn'?'kn-IN':deliveryLanguage==='hi'?'hi-IN':'en-IN'));}
   let small=document.createElement('small');small.textContent=t.checked+': '+new Date(data.at*1000).toLocaleString();reply.append(document.createElement('br'),small);
   $('#delivery-text').value='';
- }catch(e){reply.textContent=t.error}
+ }catch(e){
+  const errors={
+   en:{401:'Your session has expired. Sign in again.',403:'Access was denied. Refresh the page and try again; your account may need administrator verification.',404:'This delivery is no longer available to your organization. Refresh the page.'},
+   hi:{401:'आपका सत्र समाप्त हो गया है। फिर से साइन इन करें।',403:'अनुमति नहीं मिली। पेज रिफ्रेश करें; खाते का व्यवस्थापक सत्यापन आवश्यक हो सकता है।',404:'यह डिलीवरी आपके संगठन के लिए उपलब्ध नहीं है। पेज रिफ्रेश करें।'},
+   kn:{401:'ನಿಮ್ಮ ಅವಧಿ ಮುಗಿದಿದೆ. ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.',403:'ಪ್ರವೇಶ ನಿರಾಕರಿಸಲಾಗಿದೆ. ಪುಟವನ್ನು ನವೀಕರಿಸಿ; ಖಾತೆಗೆ ನಿರ್ವಾಹಕರ ಪರಿಶೀಲನೆ ಬೇಕಾಗಬಹುದು.',404:'ಈ ವಿತರಣೆ ನಿಮ್ಮ ಸಂಸ್ಥೆಗೆ ಲಭ್ಯವಿಲ್ಲ. ಪುಟವನ್ನು ನವೀಕರಿಸಿ.'}
+  };
+  reply.textContent=errors[deliveryLanguage][e.status]||t.error;
+ }
  finally{root.removeAttribute('aria-busy');root.querySelectorAll('button,input,select').forEach(x=>x.disabled=false);log.scrollTop=log.scrollHeight;}
 }
 document.addEventListener('submit',e=>{if(e.target.id!=='delivery-question')return;e.preventDefault();const q=$('#delivery-text').value.trim();if(q)deliveryAsk(q)});
