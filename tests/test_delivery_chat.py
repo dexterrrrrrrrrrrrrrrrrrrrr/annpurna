@@ -16,7 +16,11 @@ def test_private_and_validated(clients):
  assert 'NOT been dispatched' in result['text']
  assert 'token' not in str(result) and 'password' not in str(result)
  with transaction() as s:s.get(User,2).verified=False
- assert ask(clients['receiver']).status_code==403
+ assert ask(clients['receiver']).status_code==200
+ for lang in ('en','hi','kn'):
+  result=ask(clients['receiver'],lang).json()
+  assert result['account_status']=='pending_verification' and result['choices']==[] and result['location'] is None
+  assert result['text']
 
 @pytest.mark.parametrize('lang,dispatch',[('en','Dispatched:'),('hi','भोजन रवाना हो गया'),('kn','ಆಹಾರ ರವಾನೆಯಾಗಿದೆ')])
 def test_dispatch_location_and_receipt(clients,lang,dispatch):
