@@ -164,3 +164,15 @@ def remove_test_runtime():
  yield
  import shutil
  engine.dispose();shutil.rmtree(os.environ['DATA_DIR'])
+
+
+def test_custody_timestamp_survives_postgres_float_text_roundtrip(clients,monkeypatch):
+ import desurplus.models as models
+ monkeypatch.setattr(models.time,'time',lambda:1797354389.1823618)
+ with transaction() as s:
+  sh=Shipment(batch_id=1,demand_id=1,donor_id=1,receiver_id=2,meals=1,pickup_token='pickup',drop_token='dropoff')
+  s.add(sh);s.flush();custody(s,sh,1,'allocated',{'meals':1});sid=sh.id
+ with Session() as s:
+  e=s.scalar(select(Custody).where(Custody.shipment_id==sid))
+  wire=float(format(e.at,'.15g'))
+  assert e.digest==chain_digest(e.shipment_id,e.actor_id,e.action,wire,e.details,e.previous)
