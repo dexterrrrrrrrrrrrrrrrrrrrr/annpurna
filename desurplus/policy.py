@@ -3,6 +3,7 @@ import time,math
 NOTICE='Self-reported handling; no safety certification. Trained inspection and local approved procedures required.'
 def screening(b,at=None):
  at=at or time.time();reasons=[]
+ if (getattr(b,'policy',None) or {}).get('inspection_failed'):reasons.append('Physical inspection failed; dispatch is blocked.')
  limit=60 if b.ambient_c>32 else 120
  exposure=max(b.ambient_minutes,(at-b.prepared_at)/60 if b.storage=='ambient' else 0)
  if b.prepared_at>at:reasons.append('Preparation cannot be in the future.')
