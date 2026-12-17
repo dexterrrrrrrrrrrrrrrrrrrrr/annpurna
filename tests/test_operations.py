@@ -39,10 +39,12 @@ def test_device_auth_binding_replay_scope_and_critical_cancel(clients):
  assert cs['receiver'].get('/api/batches/1/telemetry').status_code==200
  urgent=send(cs,did,token,timestamp=t+30,gasIndex=40);assert not urgent.json()['screening']['blocked'] and urgent.json()['screening']['urgency']=='USE_NOW'
  critical=send(cs,did,token,timestamp=t+60,gasIndex=70);assert critical.json()['screening']['blocked']
+ with Session() as s:critical_reason=s.get(Batch,1).policy['operational_block']
  # A later good sample cannot erase a critical escalation or reheat accumulated exposure.
  assert send(cs,did,token,timestamp=t+70,tempC=82,gasIndex=5).json()['screening']['blocked']
  with Session() as s:
   assert s.get(Batch,1).status=='blocked'
+  assert s.get(Batch,1).policy['operational_block']==critical_reason
   assert all(sh.status=='cancelled' for sh in s.scalars(select(Shipment)))
   assert all(d.remaining==100 for d in s.scalars(select(Demand)))
   assert s.scalars(select(Custody).where(Custody.action=='operational_block')).first()

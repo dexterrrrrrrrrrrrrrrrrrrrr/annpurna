@@ -69,4 +69,6 @@ document.addEventListener('submit',async e=>{if(!['auth','forecast','history','b
  if(f.id==='handoff'){d.token=parseToken(d.token);d.temperature=+d.temperature;d.photo=await file64(fd.get('photo'));await api(`/shipments/${f.dataset.id}/handoff/${f.dataset.kind}`,d);$('#dialog').close();await load();toast('Verified handoff recorded.')}
  if(f.id==='receipt'){d.accepted=+d.accepted;await api(`/shipments/${f.dataset.id}/receipt`,d);$('#dialog').close();await load();toast('Actual receipt recorded.')}
  }catch(err){if(f.id==='history'&&$('#history-status'))$('#history-status').textContent=err.message;toast(err.message)}finally{button.disabled=false}});
-(async()=>{try{let r=await api('/session');user=r.user;csrf=r.csrf;await load();connect()}catch{auth()}})();
+async function startSession(){try{let r=await api('/session');user=r.user;csrf=r.csrf;await load();connect()}catch{auth()}}
+// Deferred companion scripts define icons and page renderers before this event.
+window.addEventListener('DOMContentLoaded',startSession,{once:true});

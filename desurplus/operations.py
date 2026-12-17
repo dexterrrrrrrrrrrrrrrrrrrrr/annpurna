@@ -11,6 +11,7 @@ from .api import Input,current,role,active,deny,visible,shipment,apply_plan,Phys
 router=APIRouter()
 
 def stop_batch(s,b,actor,reason):
+ if b.status=='blocked' and b.policy.get('operational_block'):return
  b.status='blocked';b.remaining=0
  b.policy={**b.policy,'operational_block':reason}
  for sh in s.scalars(select(Shipment).where(Shipment.batch_id==b.id,Shipment.status.notin_(['cancelled','received']))):
