@@ -56,7 +56,7 @@ def parse(text,draft,today):
    updates['day']=day.isoformat()
   except ValueError:errors.append('Please give one valid completed date as YYYY-MM-DD or DD/MM/YYYY.')
  if not dates:
-  if re.search(r'\byesterday\b|\bkal\b|कल',t):updates['day']=(today-timedelta(days=1)).isoformat();recognized=True
+  if re.search(r'\byesterday\b|\bkal\b|कल|ನಿನ್ನೆ',t):updates['day']=(today-timedelta(days=1)).isoformat();recognized=True
   elif re.search(r'\btoday\b|\baaj\b|आज',t):updates['day']=today.isoformat();recognized=True
   elif re.search(r'\btomorrow\b',t):updates['day']=(today+timedelta(days=1)).isoformat();recognized=True
  for key,alias in ALIASES.items():
@@ -74,12 +74,12 @@ def parse(text,draft,today):
  elif no_holiday or yes_holiday:updates['holiday']=yes_holiday;recognized=True
  field=next_field(draft)
  if not recognized and field in ('prepared','consumed','footfall','rain_mm','event_scale'):
-  match=re.fullmatch(rf'({NUMBER})(?:\s*(?:meals?|portions?|people|visitors|mm|log))?[.!]?',t)
+  match=re.fullmatch(rf'({NUMBER})(?:\s*(?:meals?|portions?|people|visitors|mm|log|ಊಟ|ಊಟಗಳು|ಜನ|भोजन|लोग))?[.!]?',t)
   if match:put(field,match.group(1))
   elif field=='rain_mm' and t in ('no','none','zero','nahi','nahin','नहीं'):put(field,0)
  if not recognized and field=='holiday':
-  if t in ('yes','haan','ha','हाँ','हां','true','1'):updates['holiday']=True;recognized=True
-  elif t in ('no','nahi','nahin','नहीं','false','0'):updates['holiday']=False;recognized=True
+  if t in ('yes','haan','ha','हाँ','हां','ಹೌದು','true','1'):updates['holiday']=True;recognized=True
+  elif t in ('no','nahi','nahin','नहीं','ಇಲ್ಲ','false','0'):updates['holiday']=False;recognized=True
  if 'day' in updates and date.fromisoformat(updates['day'])>=today:errors.append('Only completed past days can be recorded. Please give yesterday or an earlier date.')
  trial={**draft,**updates}
  if 'prepared' in trial and 'consumed' in trial and trial['consumed']>trial['prepared']:errors.append('Consumed meals cannot exceed prepared meals. Please correct the prepared or consumed count.')
