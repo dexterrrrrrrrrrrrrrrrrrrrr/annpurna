@@ -346,7 +346,9 @@ def weather(lat:float,lng:float,u=Depends(current)):
  if os.getenv('ALLOW_PUBLIC_WEATHER')!='1':deny(409,'Public weather disabled. Enter forecast rain manually, or enable the non-commercial Open-Meteo adapter.')
  from urllib.request import urlopen
  try:
-  with urlopen(f'https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lng}&daily=precipitation_sum&forecast_days=1&timezone=UTC',timeout=6) as r:data=json.loads(r.read(100000))
+  import httpx
+  r=httpx.get('https://api.open-meteo.com/v1/forecast',params=dict(latitude=lat,longitude=lng,daily='precipitation_sum',forecast_days=1,timezone='UTC'),timeout=20,follow_redirects=True)
+  r.raise_for_status();data=r.json()
   return dict(rain_mm=data['daily']['precipitation_sum'][0],day=data['daily']['time'][0],source='Open-Meteo, CC BY 4.0; non-commercial free endpoint. UTC day.')
  except Exception:deny(503,'Weather service unavailable. Enter rain manually.')
 @app.post('/api/batches')
