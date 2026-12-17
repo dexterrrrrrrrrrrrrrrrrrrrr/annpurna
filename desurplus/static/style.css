@@ -80,3 +80,5 @@ dialog{padding:28px;border-radius:18px;box-shadow:0 25px 90px #0f342a33}dialog h
 @media(max-width:900px){.topbar{padding:14px 20px;gap:12px}.topbar .row{gap:8px}.topbar .row small{display:none}}
 @media(max-width:690px){.sidebar{height:auto;overflow:visible}.sidebar>nav{flex:none;overflow-x:auto;overflow-y:hidden}.topbar{min-height:74px;padding:14px 15px;padding-top:max(14px,env(safe-area-inset-top));gap:10px}.topbar>span{font-size:11px}.topbar>.row{gap:7px}.topbar .row button{padding:10px 12px}.actions>label{width:auto}}
 @media(max-width:360px){.topbar{padding-left:12px;padding-right:12px;gap:8px}.topbar .row{gap:5px}.topbar .row button{padding:9px;font-size:12px}}
+
+.twin-controls{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px 14px;background:#eef2ee}.twin-controls button{min-height:42px;padding:9px 13px}.twin-controls button[data-zoom="in"],.twin-controls button[data-zoom="out"]{min-width:44px;font-size:20px;line-height:1}
