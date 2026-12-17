@@ -166,6 +166,11 @@ def worker_tick():
     notify(s,u.id,key,f"Closing within 3 hours: estimated surplus {report['low']}-{report['high']} meals. Confirm actual quantity; nothing is donated automatically.")
   for sh in s.scalars(select(Shipment).where(Shipment.status.notin_(['received','cancelled']))):
    b=s.get(Batch,sh.batch_id);d=s.get(Demand,sh.demand_id)
+   if screening(b)['blocked']:
+    b.status='blocked';b.remaining=0;sh.status='cancelled';d.remaining+=sh.meals
+    custody(s,sh,sh.donor_id,'automatic_handling_block',dict(system=True,reasons=screening(b)['reasons']))
+    for uid in ({sh.donor_id,sh.receiver_id,sh.driver_id}|set(s.scalars(select(User.id).where(User.role=='admin'))))-{None}:notify(s,uid,f'handling-block:{sh.id}',f'Critical: shipment #{sh.id} cancelled because handling screening blocks this batch. Do not serve or dispatch.')
+    continue
    mins=int((min(screening(b)['deadline'],d.deadline)-time.time())/60)
    if mins<=30:
     for uid in {sh.donor_id,sh.receiver_id,sh.driver_id}-{None}:notify(s,uid,f'expiry:{sh.id}',f'Shipment #{sh.id}: {mins} minutes to handling deadline. Inspect/replan; reject unsuitable food.')
@@ -371,7 +376,7 @@ def review(bid:int,d:Inspection,u=Depends(current)):
   if not b:deny(404,'Batch not found.')
   if b.status not in ('pending','blocked'):deny(409,'Batch already reviewed.')
   if d.approved and screening(b)['blocked']:deny(409,'Current screening blocks approval.')
-  b.status='approved' if d.approved else 'rejected';b.policy={**screening(b),'reviewer':u.id,'reviewed_at':time.time(),'findings':d.findings}
+  b.status='approved' if d.approved else 'rejected';b.policy={**b.policy,**screening(b),'reviewer':u.id,'reviewed_at':time.time(),'findings':d.findings}
  return {'ok':True}
 @app.post('/api/demands')
 def need(d:NeedInput,u=Depends(current)):
@@ -442,8 +447,8 @@ def handoff(sid:int,action:Literal['pickup','dropoff'],d:Handoff,u=Depends(curre
   if sh.status!=expected:deny(409,'Invalid or replayed handoff transition.')
   if not hmac.compare_digest(d.token,sh.pickup_token if action=='pickup' else sh.drop_token):deny(403,'Wrong handoff QR/code.')
   b=s.get(Batch,sh.batch_id)
+  if screening(b)['blocked']:deny(409,'Batch blocked. Do not continue handoff; contact coordinator.')
   if action=='pickup':
-   if screening(b)['blocked']:deny(409,'Batch blocked. Do not pick up; contact coordinator.')
    onboard=sum(x.meals for x in s.scalars(select(Shipment).where(Shipment.driver_id==u.id,Shipment.status=='picked_up')))
    if onboard+sh.meals>u.capacity:deny(409,'Actual onboard vehicle capacity exceeded.')
   if (b.storage=='hot' and d.temperature<60) or (b.storage=='chilled' and d.temperature>5):deny(409,'Declared handoff temperature fails screening. Report/cancel; do not continue positive handoff.')
@@ -587,3 +592,57 @@ def app_icon(size:int):
  if size not in (180,192,512):deny(404,'Icon not found.')
  from .pwa import icon
  return Response(icon(size),media_type='image/png')
+
+class FoodPhoto(Input):
+ photo:str=Field(min_length=20,max_length=3000000)
+ consent:bool
+@app.post('/api/food-photo')
+def food_photo(d:FoodPhoto,u=Depends(current)):
+ role(u,'donor')
+ if not d.consent:deny(400,'Confirm permission to send this photo to NVIDIA for analysis.')
+ from .vision import analyse
+ try:return analyse(d.photo)
+ except LookupError as e:deny(503,str(e))
+ except (ValueError,UnidentifiedImageError,Image.DecompressionBombError):deny(400,'Photo or analysis response could not be validated. Use a clear JPEG/PNG/WebP under 2 MB and 12 megapixels, or enter details manually.')
+ except Exception:deny(503,'Photo provider could not complete analysis. Retry later or enter details manually.')
+
+class Scenario(Input):
+ start:float=Field(default=85,ge=55,le=95)
+ ambient:float=Field(default=28,ge=16,le=40)
+ humidity:float=Field(default=60,ge=25,le=95)
+ covered:bool=True
+ category:Literal['Dry Sabzi & Chapati','South Indian Thali','Rice & Sambar','Biryani / Pulav','Curd Rice & Sides','Non-Veg Curry & Rice']='South Indian Thali'
+ reheats:list[int]=Field(default_factory=list,max_length=12)
+@app.post('/api/handling-simulation')
+def handling_simulation(d:Scenario,u=Depends(current)):
+ role(u,'donor','admin')
+ if any(m<0 or m>720 for m in d.reheats):deny(400,'Reheat minutes must be between 0 and 720.')
+ from .simulator import simulate
+ return simulate(**d.model_dump())
+
+class PhysicalCheck(Input):
+ temperature:float=Field(ge=-10,le=130)
+ appearance:Literal['fresh','concern']
+ seal:Literal['intact','damaged']
+ notes:str=Field(min_length=10,max_length=1000)
+@app.post('/api/batches/{bid}/physical-check')
+def physical_check(bid:int,d:PhysicalCheck,u=Depends(current)):
+ role(u,'admin')
+ with transaction() as s:
+  b=s.get(Batch,bid)
+  if not b:deny(404,'Batch not found.')
+  failed=d.appearance=='concern' or d.seal=='damaged' or (b.storage=='hot' and d.temperature<60) or (b.storage=='chilled' and d.temperature>5) or screening(b)['blocked']
+  b.policy={**b.policy,'physical_check':{**d.model_dump(),'at':time.time(),'inspector_id':u.id},'inspection_failed':failed}
+  if failed:
+   b.status='blocked';b.remaining=0
+   for sh in s.scalars(select(Shipment).where(Shipment.batch_id==bid,Shipment.status.notin_(['received','cancelled']))):
+    sh.status='cancelled';s.get(Demand,sh.demand_id).remaining+=sh.meals;custody(s,sh,u.id,'inspection_block',d.model_dump())
+   notify(s,u.id,f'inspection:{bid}:{int(time.time())}','Critical: batch #'+str(bid)+' blocked after physical inspection. Do not dispatch.')
+  return dict(blocked=failed,screening=screening(b))
+@app.post('/api/alerts/{aid}/acknowledge')
+def acknowledge_alert(aid:int,u=Depends(current)):
+ with transaction() as s:
+  a=s.get(Alert,aid)
+  if not a or a.user_id!=u.id:deny(404,'Alert not found.')
+  a.read=True
+ return {'ok':True}
