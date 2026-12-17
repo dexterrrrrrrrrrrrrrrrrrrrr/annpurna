@@ -197,7 +197,7 @@ async def limits(req,call_next):
  resp=await call_next(req)
  resp.headers['X-Content-Type-Options']='nosniff';resp.headers['Referrer-Policy']='strict-origin-when-cross-origin'
  resp.headers['Cache-Control']='private, max-age=604800' if req.url.path.startswith('/api/map-tiles/') and resp.status_code==200 else 'no-store'
- resp.headers['Content-Security-Policy']="default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+ resp.headers['Content-Security-Policy']="default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; style-src 'self'; script-src 'self'; connect-src 'self' https://api.open-meteo.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
  return resp
 @app.post('/api/register')
 def register(d:Registration):
