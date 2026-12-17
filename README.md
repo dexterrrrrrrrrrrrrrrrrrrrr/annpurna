@@ -72,6 +72,12 @@ node --check desurplus/static/intake.js
 
 [Measured working-status report](docs/VERIFICATION.md) records actual checks and limitations. [Architecture, API and verification](docs/IMPLEMENTATION.md) explain current boundaries. [Deployment](docs/DEPLOYMENT.md) covers Docker/PostGIS, persistence, backups, HTTPS and operating limits. `scripts/browser_smoke.py` is optional: install Playwright separately and provide your existing Chrome executable; it needs no browser download. Run against an isolated, freshly seeded localhost instance only. It changes synthetic demo records.
 
-No public deployment has been purchased/provisioned. PostgreSQL/PostGIS configuration is included but was not executed in the build verification. No SMS/WhatsApp/push service, native turn-by-turn voice navigation, live traffic integration, AI food-photo quantity model or general-purpose chatbot is included in this replacement.
+The application is deployed on the existing free Render service with private Supabase PostgreSQL persistence. PostGIS is not required by the current geospatial adapter. Optional NVIDIA photo suggestions need a fresh server API key and provider quota; they never certify safety or supply exact quantities. No SMS/WhatsApp/push service, native turn-by-turn voice navigation or live traffic feed is configured. Local kitchen and receiver delivery assistants are grounded in stored records.
 
 The new chat browser check is `scripts/verify_intake_ui.py` using the same optional Playwright/existing Chrome setup and an isolated freshly seeded localhost instance. It registers its own test donor, then exercises confirmation, CSV, persistence, correction, replacement, ML and mobile layout. No deployment was performed.
+
+## Digital food twin, telemetry and hubs
+
+Handling simulator includes an interactive WebGL tray, sensor OLED, animated scenario cues and 12-hour playback. Telemetry supports batch-bound device secrets, measured readings, escalation-only handling checks and critical alerts. Area pool projects declared handling deadlines separately from reserved hub inventory. Hubs supports constrained two-leg routes, physical inspection holds and a new QR for the second pickup. Donor intake checks and receiver dietary preferences are enforced on the server. See [setup, API and operational limits](deploy/PHOTO-HANDLING.md).
+
+The free service can sleep; monitoring is not continuously guaranteed. No photo, simulated curve or uncalibrated gas value certifies food safety.

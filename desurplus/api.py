@@ -15,7 +15,7 @@ import qrcode
 from .models import *
 from .policy import screening,NOTICE
 from .forecast import predict
-from .optimize import allocate,fleet,compatible,intake_used,km
+from .optimize import allocate,fleet,compatible,intake_used,km,diet_matches,tags
 
 class Input(BaseModel):model_config=ConfigDict(extra='forbid',allow_inf_nan=False)
 class Credentials(Input):email:str=Field(max_length=200);password:str=Field(min_length=12,max_length=128)
@@ -37,6 +37,7 @@ class PredictInput(Input):
  day:date;planned:int=Field(ge=1,le=100000);footfall:int=Field(ge=0,le=100000)
  rain_mm:float=Field(ge=0,le=1000);event_scale:float=Field(ge=0,le=10);holiday:bool=False
 class FoodInput(Input):
+ diet:Literal['veg','non-veg','mixed','unknown']='unknown'
  title:str=Field(min_length=2,max_length=120);category:Literal['cooked','raw','bakery','packaged']
  meals:int=Field(ge=1,le=10000);allergens:str=Field(max_length=300)
  prepared_at:float;declared_until:float
@@ -44,6 +45,7 @@ class FoodInput(Input):
  packaged:bool;handling_known:bool;lat:float=Field(ge=-90,le=90);lng:float=Field(ge=-180,le=180)
  forecast_id:int|None=Field(default=None,ge=1)
 class NeedInput(Input):
+ accepted_diet:Literal['any','veg','non-veg','mixed']='any'
  meals:int=Field(ge=1,le=10000);category:Literal['any','cooked','raw','bakery','packaged'];excluded:str=Field(max_length=300)
  urgency:int=Field(ge=1,le=3);deadline:float
 class Inspection(Input):approved:bool;findings:str=Field(min_length=10,max_length=1000)
@@ -88,11 +90,12 @@ def closer_reassignments(s,report):
  for sid in report.get('dropped',[])[:3]:
   sh=s.get(Shipment,sid)
   if sh.status not in ('allocated','assigned'):continue
+  if (transfer:=s.get(HubTransfer,sh.id)) and transfer.mode=='hub':continue
   b=s.get(Batch,sh.batch_id);original=s.get(Demand,sh.demand_id);old_receiver=s.get(User,sh.receiver_id)
   candidates=[]
   for d in s.scalars(select(Demand).where(Demand.id!=original.id,Demand.remaining>=sh.meals,Demand.deadline>time.time())):
    r=s.get(User,d.receiver_id)
-   if compatible(b,d,r,time.time()) and km(b,r)<km(b,old_receiver) and intake_used(s,r.id)+sh.meals<=r.capacity:candidates.append((km(b,r),d,r))
+   if compatible(b,d,r,time.time(),s) and km(b,r)<km(b,old_receiver) and intake_used(s,r.id)+sh.meals<=r.capacity:candidates.append((km(b,r),d,r))
   for _,d,r in sorted(candidates,key=lambda row:row[0])[:2]:
    save=s.begin_nested();old_did=sh.demand_id;old_rid=sh.receiver_id
    original.remaining+=sh.meals;d.remaining-=sh.meals;sh.demand_id=d.id;sh.receiver_id=r.id;sh.driver_id=None;sh.status='allocated';s.flush()
@@ -134,7 +137,7 @@ def snapshot(s,u):
  results=[]
  for x in sh:
   b=s.get(Batch,x.batch_id);r=s.get(User,x.receiver_id);d=s.get(User,x.driver_id) if x.driver_id else None
-  results.append({**public(x,('pickup_token','drop_token')), 'title':b.title,'receiver':r.name,'address':r.address,'driver':d.name if d else None,'deadline':min(screening(b)['deadline'],s.get(Demand,x.demand_id).deadline),'position':dict(lat=d.lat,lng=d.lng,at=d.location_at) if d and d.location_at else None})
+  results.append({**public(x,('pickup_token','drop_token')), 'title':b.title,'receiver':r.name,'address':r.address,'driver':d.name if d else None,'deadline':min(screening(b)['deadline'],s.get(Demand,x.demand_id).deadline),'hub_transfer':({**public(t),'inspection':{k:v for k,v in t.inspection.items() if k!='arrival_token'}} if (t:=s.get(HubTransfer,x.id)) else None),'position':dict(lat=d.lat,lng=d.lng,at=d.location_at) if d and d.location_at else None})
  plan=s.scalars(select(Plan).order_by(Plan.id.desc())).first();report=plan.report.copy() if plan else None
  if report:
   report['routes']=[r for r in report['routes'] if u.role=='admin' or r['driver_id']==u.id or any(st['shipment_id'] in {x.id for x in sh} for st in r['stops'])]
@@ -143,7 +146,7 @@ def snapshot(s,u):
   report['dropped']=[sid for sid in report.get('dropped',[]) if sid in {x.id for x in sh}]
   report['automatic_reassignments']=[a for a in report.get('automatic_reassignments',[]) if a['shipment_id'] in {x.id for x in sh}]
  people=[public(p,('password','email')) for p in s.scalars(select(User))] if u.role=='admin' else []
- return dict(user=public(u,('password',)),batches=[{**public(b),'screening':screening(b)} for b in batches],demands=[public(d) for d in demands],shipments=results,plan=report,people=people,alerts=[public(a) for a in s.scalars(select(Alert).where(Alert.user_id==u.id).order_by(Alert.id.desc()).limit(50))],forecasts=[public(f) for f in s.scalars(select(Forecast).where(Forecast.donor_id==u.id).order_by(Forecast.id.desc()).limit(10))] if u.role=='donor' else [],analytics=dict(accepted_meals=sum(x.accepted or 0 for x in sh if x.status=='received'),active=sum(x.status not in ('received','cancelled') for x in sh),rescues=len(sh)),at=time.time(),notice=NOTICE)
+ return dict(user=public(u,('password',)),batches=[{**public(b),'screening':screening(b)} for b in batches],demands=[{**public(d),'accepted_diet':p.diet if (p:=s.get(DemandPreference,d.id)) else 'any'} for d in demands],shipments=results,plan=report,people=people,alerts=[public(a) for a in s.scalars(select(Alert).where(Alert.user_id==u.id).order_by(Alert.id.desc()).limit(50))],forecasts=[public(f) for f in s.scalars(select(Forecast).where(Forecast.donor_id==u.id).order_by(Forecast.id.desc()).limit(10))] if u.role=='donor' else [],analytics=dict(accepted_meals=sum(x.accepted or 0 for x in sh if x.status=='received'),active=sum(x.status not in ('received','cancelled') for x in sh),rescues=len(sh)),at=time.time(),notice=NOTICE)
 
 def worker_tick():
  with transaction() as s:
@@ -166,8 +169,11 @@ def worker_tick():
     notify(s,u.id,key,f"Closing within 3 hours: estimated surplus {report['low']}-{report['high']} meals. Confirm actual quantity; nothing is donated automatically.")
   for sh in s.scalars(select(Shipment).where(Shipment.status.notin_(['received','cancelled']))):
    b=s.get(Batch,sh.batch_id);d=s.get(Demand,sh.demand_id)
+   if b.policy.get('telemetry_required') and not b.policy.get('telemetry') and time.time()-b.policy.get('telemetry_started_at',0)<60:continue
    if screening(b)['blocked']:
     b.status='blocked';b.remaining=0;sh.status='cancelled';d.remaining+=sh.meals
+    transfer=s.get(HubTransfer,sh.id)
+    if transfer:transfer.stage='blocked'
     custody(s,sh,sh.donor_id,'automatic_handling_block',dict(system=True,reasons=screening(b)['reasons']))
     for uid in ({sh.donor_id,sh.receiver_id,sh.driver_id}|set(s.scalars(select(User.id).where(User.role=='admin'))))-{None}:notify(s,uid,f'handling-block:{sh.id}',f'Critical: shipment #{sh.id} cancelled because handling screening blocks this batch. Do not serve or dispatch.')
     continue
@@ -180,11 +186,21 @@ async def background():
   except Exception:
    import logging;logging.exception('Scheduled forecast worker failed')
   await asyncio.sleep(60)
+async def safety_background():
+ while True:
+  try:
+   from .operations import safety_tick
+   await asyncio.to_thread(safety_tick)
+  except Exception:
+   import logging;logging.exception('Handling watchdog failed')
+  await asyncio.sleep(1.5)
 @asynccontextmanager
 async def lifespan(app):
- init();task=asyncio.create_task(background())
+ init();safety_task=asyncio.create_task(safety_background());task=asyncio.create_task(background())
  yield
- task.cancel()
+ task.cancel();safety_task.cancel()
+ try:await safety_task
+ except asyncio.CancelledError:pass
  try:await task
  except asyncio.CancelledError:pass
 app=FastAPI(title='ANNAPURNA',version='2.0.0',lifespan=lifespan,docs_url=None,redoc_url=None)
@@ -367,7 +383,9 @@ def food(d:FoodInput,u=Depends(current)):
    if f.confirmed:deny(409,'Forecast already confirmed.')
    if not f.report.get('available') or f.day!=datetime.now(ZoneInfo(u.timezone)).date().isoformat():deny(409,'Only an available forecast for today can be confirmed.')
    f.confirmed=True
-  b=Batch(donor_id=u.id,remaining=d.meals,deadline=d.declared_until,policy={},**d.model_dump());check=screening(b);b.deadline=check['deadline'];b.policy=check;b.status='blocked' if check['blocked'] else 'pending';s.add(b);s.flush();return public(b)
+  b=Batch(donor_id=u.id,remaining=d.meals,deadline=d.declared_until,policy={'diet':d.diet},**d.model_dump(exclude={'diet'}));check=screening(b)
+  if check['blocked']:deny(409,'Listing blocked: '+' '.join(check['reasons']))
+  b.deadline=check['deadline'];b.policy={**check,'diet':d.diet};b.status='pending';s.add(b);s.flush();return public(b)
 @app.post('/api/batches/{bid}/review')
 def review(bid:int,d:Inspection,u=Depends(current)):
  role(u,'admin')
@@ -382,7 +400,8 @@ def review(bid:int,d:Inspection,u=Depends(current)):
 def need(d:NeedInput,u=Depends(current)):
  role(u,'receiver');active(u)
  if d.deadline<=time.time() or d.deadline>time.time()+7*86400:deny(400,'Receiving deadline must be within the next seven days.')
- with transaction() as s:n=Demand(receiver_id=u.id,remaining=d.meals,**d.model_dump());s.add(n);s.flush();return public(n)
+ with transaction() as s:
+  n=Demand(receiver_id=u.id,remaining=d.meals,**d.model_dump(exclude={'accepted_diet'}));s.add(n);s.flush();s.add(DemandPreference(demand_id=n.id,diet=d.accepted_diet));return {**public(n),'accepted_diet':d.accepted_diet}
 @app.post('/api/allocate')
 def allocations(u=Depends(current)):
  role(u,'admin')
@@ -427,7 +446,8 @@ def save_photo(raw,s):
 def qr(sid:int,kind:Literal['pickup','dropoff'],u=Depends(current)):
  with Session() as s:
   sh=shipment(s,u,sid)
-  allowed=sh.donor_id if kind=='pickup' else sh.receiver_id
+  transfer=s.get(HubTransfer,sid)
+  allowed=(-1 if transfer and transfer.mode=='hub' and transfer.stage in ('cleared','departed') else sh.donor_id) if kind=='pickup' else sh.receiver_id
   if u.id!=allowed and u.role!='admin':deny(403,'Only the handoff organization can display this QR.')
   token=sh.pickup_token if kind=='pickup' else sh.drop_token
   out=io.BytesIO();qrcode.make(json.dumps(dict(shipment_id=sid,kind=kind,token=token))).save(out,format='PNG');return Response(out.getvalue(),media_type='image/png')
@@ -435,7 +455,9 @@ def qr(sid:int,kind:Literal['pickup','dropoff'],u=Depends(current)):
 def code(sid:int,kind:Literal['pickup','dropoff'],u=Depends(current)):
  with Session() as s:
   sh=shipment(s,u,sid)
-  if u.role!='admin' and u.id!=(sh.donor_id if kind=='pickup' else sh.receiver_id):deny(403,'Only the handoff organization can share this code.')
+  transfer=s.get(HubTransfer,sid)
+  allowed=(-1 if transfer and transfer.mode=='hub' and transfer.stage in ('cleared','departed') else sh.donor_id) if kind=='pickup' else sh.receiver_id
+  if u.role!='admin' and u.id!=allowed:deny(403,'Only the handoff organization can share this code.')
   return dict(shipment_id=sid,kind=kind,token=sh.pickup_token if kind=='pickup' else sh.drop_token)
 @app.post('/api/shipments/{sid}/handoff/{action}')
 def handoff(sid:int,action:Literal['pickup','dropoff'],d:Handoff,u=Depends(current)):
@@ -447,7 +469,12 @@ def handoff(sid:int,action:Literal['pickup','dropoff'],d:Handoff,u=Depends(curre
   if sh.status!=expected:deny(409,'Invalid or replayed handoff transition.')
   if not hmac.compare_digest(d.token,sh.pickup_token if action=='pickup' else sh.drop_token):deny(403,'Wrong handoff QR/code.')
   b=s.get(Batch,sh.batch_id)
+  transfer=s.get(HubTransfer,sh.id)
+  if action=='dropoff' and transfer and transfer.mode=='hub' and transfer.stage!='departed':deny(409,'Hub arrival, physical inspection and second-leg pickup must be completed first.')
+  if action=='pickup' and transfer and transfer.mode=='hub' and transfer.stage=='cleared':transfer.stage='departed'
   if screening(b)['blocked']:deny(409,'Batch blocked. Do not continue handoff; contact coordinator.')
+  receiving=s.get(User,sh.receiver_id);need=s.get(Demand,sh.demand_id)
+  if not receiving.open or not receiving.verified or not diet_matches(s,b,need) or bool(tags(b.allergens)&tags(need.excluded)):deny(409,'Receiving organization is unavailable or dietary/allergen requirements no longer match.')
   if action=='pickup':
    onboard=sum(x.meals for x in s.scalars(select(Shipment).where(Shipment.driver_id==u.id,Shipment.status=='picked_up')))
    if onboard+sh.meals>u.capacity:deny(409,'Actual onboard vehicle capacity exceeded.')
@@ -637,6 +664,8 @@ def physical_check(bid:int,d:PhysicalCheck,u=Depends(current)):
    b.status='blocked';b.remaining=0
    for sh in s.scalars(select(Shipment).where(Shipment.batch_id==bid,Shipment.status.notin_(['received','cancelled']))):
     sh.status='cancelled';s.get(Demand,sh.demand_id).remaining+=sh.meals;custody(s,sh,u.id,'inspection_block',d.model_dump())
+    transfer=s.get(HubTransfer,sh.id)
+    if transfer:transfer.stage='blocked'
    notify(s,u.id,f'inspection:{bid}:{int(time.time())}','Critical: batch #'+str(bid)+' blocked after physical inspection. Do not dispatch.')
   return dict(blocked=failed,screening=screening(b))
 @app.post('/api/alerts/{aid}/acknowledge')
@@ -646,3 +675,6 @@ def acknowledge_alert(aid:int,u=Depends(current)):
   if not a or a.user_id!=u.id:deny(404,'Alert not found.')
   a.read=True
  return {'ok':True}
+
+from .operations import router as operations_router
+app.include_router(operations_router)

@@ -149,3 +149,41 @@ def custody(s,sh,actor,action,details):
 def notify(s,uid,key,message):
  if not s.scalar(select(Alert).where(Alert.key==key)):s.add(Alert(user_id=uid,key=key,message=message))
 def public(obj,exclude=()):return {c.name:getattr(obj,c.name) for c in obj.__table__.columns if c.name not in exclude}
+
+class SensorDevice(Base):
+ __tablename__='sensor_devices'
+ id:Mapped[int]=mapped_column(primary_key=True)
+ name:Mapped[str]=mapped_column(String(100))
+ batch_id:Mapped[int]=mapped_column(ForeignKey('batches.id'),index=True)
+ key_hash:Mapped[str]=mapped_column(String(64))
+ enabled:Mapped[bool]=mapped_column(default=True)
+ created:Mapped[float]=mapped_column(default=time.time)
+class SensorReading(Base):
+ __tablename__='sensor_readings'
+ id:Mapped[int]=mapped_column(primary_key=True)
+ device_id:Mapped[int]=mapped_column(ForeignKey('sensor_devices.id'),index=True)
+ batch_id:Mapped[int]=mapped_column(ForeignKey('batches.id'),index=True)
+ at:Mapped[float];received_at:Mapped[float]=mapped_column(default=time.time)
+ temperature:Mapped[float];humidity:Mapped[float];gas_index:Mapped[float]
+ danger_minutes:Mapped[float]
+class Hub(Base):
+ __tablename__='hubs'
+ id:Mapped[int]=mapped_column(primary_key=True)
+ name:Mapped[str]=mapped_column(String(100))
+ address:Mapped[str]=mapped_column(String(300))
+ lat:Mapped[float];lng:Mapped[float];capacity:Mapped[int]
+ open:Mapped[bool]=mapped_column(default=True)
+ cold:Mapped[bool]=mapped_column(default=False)
+ hot:Mapped[bool]=mapped_column(default=False)
+class HubTransfer(Base):
+ __tablename__='hub_transfers'
+ shipment_id:Mapped[int]=mapped_column(ForeignKey('shipments.id'),primary_key=True)
+ hub_id:Mapped[int|None]=mapped_column(ForeignKey('hubs.id'),nullable=True)
+ mode:Mapped[str];stage:Mapped[str];reason:Mapped[str]
+ inspection:Mapped[dict]=mapped_column(JSON,default=dict)
+ created:Mapped[float]=mapped_column(default=time.time)
+
+class DemandPreference(Base):
+ __tablename__='demand_preferences'
+ demand_id:Mapped[int]=mapped_column(ForeignKey('demands.id'),primary_key=True)
+ diet:Mapped[str]=mapped_column(String(20),default='any')

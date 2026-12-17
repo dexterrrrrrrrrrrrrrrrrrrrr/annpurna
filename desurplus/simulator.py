@@ -10,4 +10,6 @@ def simulate(start=85,ambient=28,humidity=60,covered=True,category='South Indian
   temperature=ambient+(temperature-ambient)*math.exp(-k)
   if 5<temperature<60:danger+=1
   if 20<=temperature<=48:gas=min(100,gas+.06*factor*(.5+humidity/100)*(1+danger/120))
+ first=next((r['minute'] for r in rows if r['state']=='DO_NOT_SERVE'),None)
+ for r in rows:r['remaining_scenario_minutes']=max(0,first-r['minute']) if first is not None else None
  return dict(rows=rows,first_scenario_block=next((r['minute'] for r in rows if r['state']=='DO_NOT_SERVE'),None),notice='Educational simulation only: temperature and VOC are not measured. Illustrative coefficients and dish multipliers are unvalidated. Do not use this result to decide whether food may be served. Reheating never resets the simulated exposure clock.')
